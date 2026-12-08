@@ -30,5 +30,5 @@ After adding or modifying a skill, run tests until they pass:
 If `.venv` is missing, initialize it first:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+uv venv && uv pip install -r requirements.txt
 ```
