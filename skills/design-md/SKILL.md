@@ -72,7 +72,7 @@ Read [references/format.md](references/format.md) and [references/principles.md]
 
 Run all three checks for both Create and Optimize:
 
-1. **Contrast, theme parity, references, and high-precision leaks:** derive every foreground/background pair implied by prose—including inverse surfaces (dark code blocks, tooltips, dark footers)—and classify large text (`--large`) and UI borders/focus rings/icons (`--non-text`). Component `backgroundColor`/`textColor` pairs are checked automatically. Supported color forms: hex, `rgb()`/`rgba()`, `hsl()`/`hsla()`, `oklch()`; named colors, `color-mix()`, `var()`, and alpha backgrounds produce `[SKIP]`.
+1. **Contrast, theme parity, references, and high-precision leaks:** derive every foreground/background pair implied by prose—including inverse surfaces (dark code blocks, tooltips, dark footers)—and classify large text (`--large`) and UI borders/focus rings/icons (`--non-text`). Component `backgroundColor`/`textColor` pairs are checked automatically. Supported color forms: hex, `rgb()`/`rgba()`, `hsl()`/`hsla()`, `oklch()`, and CSS named colors; `color-mix()`, `var()`, and alpha backgrounds produce `[SKIP]`.
 
    ```bash
    uv run --script "<skill-dir>/scripts/design_md.py" check DESIGN.md \
@@ -85,7 +85,7 @@ Run all three checks for both Create and Optimize:
    | Exit | Meaning                                                                                               |
    | ---- | ----------------------------------------------------------------------------------------------------- |
    | `0`  | No `FAIL`. Still resolve every `[SKIP]` (requested or automatic component pair) and review `[WARN]`.  |
-   | `1`  | `FAIL`: contrast, theme parity, duplicate top-level key, or broken ref. Fix and rerun.                |
+   | `1`  | `FAIL`: contrast, theme parity, duplicate key, or broken ref. Fix and rerun.                          |
    | `2`  | Bad input: unknown token, no pairs or component pairs, YAML error, or missing PyYAML.                 |
 
    Exit `0` alone is not sufficient: every `[SKIP]` line—whether from a requested pair or an automatic component pair—must be resolved by converting the color to a supported form or recording a user-confirmed exception.
@@ -106,7 +106,7 @@ Run all three checks for both Create and Optimize:
    uv run --script "<skill-dir>/scripts/design_md.py" inventory <style dirs> --design DESIGN.md
    ```
 
-   With `--design`, `inventory` has three outcomes: `[OFF-SCALE] ...` lines then `[SUMMARY] <n> off-scale` (exit `0` if none, `1` if off-scale values exist); `[FAIL]` lines and exit `2` for a duplicate top-level key or a broken ref in a scale token (broken refs solely inside `components` do not block `inventory`); or `error:` on stderr and exit `2` for a missing path or unreadable YAML. A category with no tokens in `DESIGN.md` reports every judgeable extracted value as off-scale (exposing spec gaps). `em` values compare only against `em` tokens; `motion` reads `motion.<name>.duration` plus legacy bare `motion.<name>: 160ms` strings (`delay` never sets a step). Never judged: offsets, standard Tailwind classes, `calc()`/`clamp()`/`min()`/`max()`, and unsupported colors (`color-mix()`, `var()`, named)—listed in frequency tables but never flagged off-scale. Promote relied-on values into tokens; record off-scale values on the "converge in code" list without editing application code.
+   With `--design`, `inventory` has three outcomes: `[OFF-SCALE] ...` lines then `[SUMMARY] <n> off-scale` (exit `0` if none, `1` if off-scale values exist); `[FAIL]` lines and exit `2` for a duplicate key or a broken ref in a scale token (broken refs solely inside `components` do not block `inventory`); or `error:` on stderr and exit `2` for a missing path or unreadable YAML. A category with no tokens in `DESIGN.md` reports every judgeable extracted value as off-scale (exposing spec gaps). `em` values compare only against `em` tokens; `motion` reads `motion.<name>.duration` plus legacy bare `motion.<name>: 160ms` strings (`delay` never sets a step). Never judged: offsets, standard Tailwind classes, `calc()`/`clamp()`/`min()`/`max()`, and unsupported colors (`color-mix()`, `var()`)—listed in frequency tables but never flagged off-scale. Named colors are normalized to hex and judged like any color; `<style lang="scss|sass|less">` blocks are parsed with that language's comments; the `font` shorthand contributes its font size. Promote relied-on values into tokens; record off-scale values on the "converge in code" list without editing application code.
 3. Audit every section against [references/review.md](references/review.md): decidability, tokens lacking usage guidance, adjectives substituting for a reference, implementation leaks, and the document-level Deletion Test (mandatory compression pass above ~300 lines).
 4. Report findings ordered by severity:
    1. Makes agents guess or err

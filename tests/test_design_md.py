@@ -427,7 +427,8 @@ class DesignMdTest(unittest.TestCase):
     def test_inventory_design_structural_errors(self):
         self.write('a.css', '.a { padding: 8px; }\n')
         cases = [(doc('spacing:\n  sm: 8px\n', '\n```yaml\nspacing:\n  md: 16px\n```\n'),
-                  ['[FAIL] duplicate-key spacing']),
+                  ['[FAIL] duplicate-key spacing (line 7)']),
+                 (doc('spacing:\n  sm: 8px\n  sm: 9px\n'), ['[FAIL] duplicate-key spacing.sm (line 4)']),
                  (doc('spacing:\n  sm: 8px\n  md: "{spacing.nope}"\n'), ['[FAIL] broken-ref spacing.md'])]
         for text, expected in cases:
             with self.subTest(expected=expected):
@@ -487,6 +488,54 @@ class DesignMdTest(unittest.TestCase):
         design = self.write('DESIGN.md', doc('spacing:\n  sm: 4px\n'))
         self.assertEqual(self.off_scale(self.inventory('.', '--design', str(design))),
                          ['[OFF-SCALE] spacing 8px (1) A  B.css:1'])
+
+    # ---------- round 4 regressions (PR #2 review) ----------
+
+    def test_named_colors(self):
+        result = self.check(doc('colors:\n  text: Red\n  background: white\n'), '--pair', 'text:background')
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('[FAIL] - text on background 4.00:1 (min 4.5)', result.stdout)
+        self.write('a.css', '.a { color: white; background: black; border-color: RebeccaPurple; font-family: Red Hat;'
+                            ' --brand: navy; outline: 1px solid tan; grid-area: red; caret-color: transparent;'
+                            ' fill: currentColor; background-color: inherit; border-top: 1px solid linen; }\n')
+        rows = self.rows(self.inventory('.'), 'color')
+        self.assertEqual(set(rows), {'#ffffff', '#000000', '#663399', '#000080', '#d2b48c', '#faf0e6'})
+        design = self.write('DESIGN.md', doc('colors:\n  a: "#ffffff"\n  b: black\n  c: rebeccapurple\n'
+                                             '  d: "#000080"\n  e: tan\n'))
+        self.assertEqual(self.off_scale(self.inventory('.', '--design', str(design))),
+                         ['[OFF-SCALE] color #faf0e6 (1) a.css:1'])
+
+    def test_duplicate_keys_inside_one_yaml_document(self):
+        front = ('colors:\n  text: "#FFFFFF"\n  background: "#FFFFFF"\n'
+                 'colors:\n  text: "#000000"\n  background: "#FFFFFF"\n')
+        result = self.check(doc(front), '--pair', 'text:background')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('[FAIL] duplicate-key colors (line 5)', result.stdout)
+        self.assertIn('[FAIL] - text on background 1.00:1', result.stdout)  # first occurrence kept
+        front = ('colors:\n  text: "#000000"\n  text: "#FFFFFF"\n  background: "#FFFFFF"\n'
+                 'base: &base {a: 1}\nother:\n  <<: *base\n  a: 2\n')
+        result = self.check(doc(front, '\n```yaml\ncolors:\n  x: "#000000"\n```\n'), '--pair', 'text:background')
+        fails = [line for line in result.stdout.splitlines() if line.startswith('[FAIL]')]
+        self.assertEqual(fails, ['[FAIL] duplicate-key colors.text (line 4)', '[FAIL] duplicate-key colors (line 13)'])
+        self.assertIn('[PASS] - text on background 21.00:1', result.stdout)
+
+    def test_embedded_style_language(self):
+        self.write('App.vue', '<template><div /></template>\n<style lang="scss">\n// padding: 99px;\n'
+                              '.a { padding: 8px; }\n</style>\n<style lang=\'sass\'>\n.b\n  color: red\n'
+                              '  padding: 12px\n</style>\n<style>\n.c { margin: 4px; }\n</style>\n')
+        rows = self.rows(self.inventory('.'), 'spacing')
+        self.assertEqual(set(rows), {'8px', '12px', '4px'})
+        self.assertEqual(rows['12px'], (1, ['App.vue:9']))
+
+    def test_font_shorthand(self):
+        self.write('a.css', '.body { font: 400 17px/1.5 system-ui; }\n.m { font: menu; }\n.s { font: small serif; }\n'
+                            '.i { font: italic bold 1rem/24px "Geist", sans-serif; }\n.v { font: var(--font); }\n')
+        rows = self.rows(self.inventory('.'), 'font-size')
+        self.assertEqual(rows, {'17px': (1, ['a.css:1']), '16px': (1, ['a.css:4'])})
+        design = self.write('DESIGN.md', doc('typography:\n  body:\n    fontSize: 16px\n'))
+        result = self.inventory('.', '--design', str(design))
+        self.assertEqual(self.off_scale(result), ['[OFF-SCALE] font-size 17px (1) a.css:1'])
+        self.assertEqual(result.returncode, 1)
 
 
 if __name__ == '__main__':

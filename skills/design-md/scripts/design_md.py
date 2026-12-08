@@ -44,59 +44,98 @@ def one_line(value):
 # ---------- DESIGN.md parsing ----------
 
 def split_document(text):
-    """Return (yaml sources, prose lines). Prose lines are (line number, text, inside a non-YAML code block)."""
+    """Return (yaml sources, prose lines).
+
+    Sources are (text, line number of its first line); prose lines are (line number, text, inside a code block).
+    """
     lines = text.splitlines()
     sources, prose, start = [], [], 0
     if lines and lines[0].rstrip() == '---':
         end = next((i for i in range(1, len(lines)) if lines[i].rstrip() in ('---', '...')), None)
         if end is None:
             fail('front matter is not closed with ---')
-        sources.append('\n'.join(lines[1:end]))
+        sources.append(('\n'.join(lines[1:end]), 2))
         start = end + 1
-    fence, block = None, []
+    fence, block, first = None, [], 0
     for number, line in enumerate(lines[start:], start + 1):
         if fence:
             marker, is_yaml = fence
             if re.fullmatch(rf' {{0,3}}{re.escape(marker[0])}{{{len(marker)},}}\s*', line):
                 if is_yaml:
-                    sources.append('\n'.join(block))
+                    sources.append(('\n'.join(block), first))
                 fence = None
             elif is_yaml:
                 block.append(line)
             else:
                 prose.append((number, line, True))
         elif match := FENCE.match(line):
-            fence, block = (match[1], match[2] in ('yaml', 'yml')), []  # exact, like the official parser
+            fence, block, first = (match[1], match[2] in ('yaml', 'yml')), [], number + 1  # exact, like upstream
         else:
             prose.append((number, line, False))
     if fence and fence[1]:
-        sources.append('\n'.join(block))
+        sources.append(('\n'.join(block), first))
     return sources, prose
 
 
+class DuplicateKeyLoader(yaml.SafeLoader):
+    """SafeLoader that drops repeated mapping keys (the first one wins) and records them as (path, line).
+
+    `seen_top` is shared across the blocks of one DESIGN.md, so a top-level key repeated in another block is a
+    duplicate too. Merge keys (<<: *base) are not duplicates.
+    """
+
+    def __init__(self, source, first_line, seen_top, duplicates):
+        super().__init__(source)
+        self.first_line, self.seen_top, self.duplicates = first_line, seen_top, duplicates
+
+    def construct_document(self, node):
+        self.drop_duplicates(node, '', set())
+        return super().construct_document(node)
+
+    def drop_duplicates(self, node, prefix, visited):
+        if id(node) in visited:  # aliases share nodes; an alias cycle is reported later by flatten()
+            return
+        visited.add(id(node))
+        children = node.value if isinstance(node, yaml.SequenceNode) else []
+        if isinstance(node, yaml.MappingNode):
+            keys, kept = (self.seen_top if not prefix else set()), []
+            for key_node, value_node in node.value:
+                path = prefix
+                if isinstance(key_node, yaml.ScalarNode) and key_node.tag != 'tag:yaml.org,2002:merge':
+                    path = f'{prefix}.{key_node.value}' if prefix else key_node.value
+                    if key_node.value in keys:
+                        self.duplicates.append((path, self.first_line + key_node.start_mark.line))
+                        continue
+                    keys.add(key_node.value)
+                kept.append((key_node, value_node))
+                self.drop_duplicates(value_node, path, visited)
+            node.value = kept
+        for child in children:
+            self.drop_duplicates(child, prefix, visited)
+
+
 def load_design(path):
-    """Merge front matter and every yaml block by top-level key; report keys repeated across blocks."""
+    """Merge front matter and every yaml block; report repeated keys as (path, line), keeping the first."""
     try:
         text = Path(path).read_text(encoding='utf-8-sig')  # tolerate a UTF-8 BOM
     except (OSError, UnicodeDecodeError) as error:
         fail(f'cannot read {path}: {error}')
     sources, prose = split_document(text)
-    merged, duplicates = {}, []
-    for source in sources:
+    merged, duplicates, seen_top = {}, [], set()
+    for source, first_line in sources:
+        loader = DuplicateKeyLoader(source, first_line, seen_top, duplicates)
         try:
-            data = yaml.safe_load(source)
+            data = loader.get_single_data()
         except Exception as error:  # PyYAML constructors raise anything: `!!int ""` IndexError,
             # `!!timestamp tomorrow` AttributeError, `!!int x` ValueError, deep nesting RecursionError
             fail(f'invalid YAML in {path}: {error}')
+        finally:
+            loader.dispose()
         if data is None:
             continue
         if not isinstance(data, dict):
             fail(f'YAML in {path} must be a mapping')
-        for key, value in data.items():
-            if key in merged:
-                duplicates.append(str(key))
-            else:
-                merged[key] = value
+        merged.update(data)  # repeated top-level keys were already dropped by the loader
     return merged, duplicates, prose
 
 
@@ -136,11 +175,43 @@ def resolve(flat):
 
 # ---------- colors ----------
 
+# CSS Color 4 named colors (https://www.w3.org/TR/css-color-4/#named-colors), name:hex
+NAMED_COLORS = dict(item.split(':') for item in '''
+aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc
+bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff blueviolet:8a2be2 brown:a52a2a
+burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed
+cornsilk:fff8dc crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b
+darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b darkmagenta:8b008b
+darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a
+darkseagreen:8fbc8f darkslateblue:483d8b darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1
+darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 dodgerblue:1e90ff
+firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff
+gold:ffd700 goldenrod:daa520 gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0
+hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c lavender:e6e6fa
+lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080
+lightcyan:e0ffff lightgoldenrodyellow:fafad2 lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3
+lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899
+lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6
+magenta:ff00ff maroon:800000 mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3
+mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a
+mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1
+moccasin:ffe4b5 navajowhite:ffdead navy:000080 oldlace:fdf5e6 olive:808000 olivedrab:6b8e23
+orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee
+palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd
+powderblue:b0e0e6 purple:800080 rebeccapurple:663399 red:ff0000 rosybrown:bc8f8f royalblue:4169e1
+saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d
+silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa
+springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0
+violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32
+'''.split())
+
+
 def parse_color(value):
     """Return (r, g, b, a) floats in 0..1 (sRGB), or None for unsupported values."""
     if not isinstance(value, str):
         return None
     text = value.strip().lower()
+    text = '#' + NAMED_COLORS[text] if text in NAMED_COLORS else text
     if match := re.fullmatch(r'#([0-9a-f]{3,8})', text):
         digits = match[1]
         if len(digits) in (3, 4):
@@ -292,7 +363,7 @@ def check(args):
     if unknown:
         fail(f'unknown color token: {", ".join(unknown)} (use the path under colors without the theme)')
 
-    lines = [f'[FAIL] duplicate-key {key}' for key in duplicates]
+    lines = [f'[FAIL] duplicate-key {key} (line {line})' for key, line in duplicates]
     lines += [f'[FAIL] broken-ref {path}' for path, value in resolved.items() if value is BROKEN]
     if len(present) == 1:
         lines.append(f'[FAIL] theme-parity colors.{"dark" if present == ["light"] else "light"} missing')
@@ -331,6 +402,10 @@ HEX = re.compile(r'#[0-9a-fA-F]{3,8}')
 STRING = r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\''
 DECLARATION = re.compile(r'(?<![\w-])(--[\w-]+|[a-zA-Z][\w-]*)\s*:\s*([^;{}]*)(?=[;}]|\Z)')
 SASS_DECLARATION = re.compile(r'(?<![\w-])(--[\w-]+|[a-zA-Z][\w-]*)[ \t]*:[ \t]*([^;{}\n]*)(?=[;}\n]|\Z)')  # indented syntax
+# properties whose bare keywords are colors; elsewhere a word like `Red` (font-family: Red Hat) is not a color
+COLOR_PROPERTY = re.compile(r'--.+|color|background(?:-color)?|border(?:-(?:top|right|bottom|left|block|inline)'
+                            r'(?:-(?:start|end))?)?(?:-color)?|outline(?:-color)?|fill|stroke|text-decoration(?:-color)?'
+                            r'|caret-color|accent-color|column-rule(?:-color)?|box-shadow|text-shadow')
 CLASS_ATTR = re.compile(r'(?<![\w-])(?:class|className)\s*=\s*\{?\s*(["\'`])(.*?)\1', re.S)
 TW_SPACING = r'-?(?:p[xytrblse]?|m[xytrblse]?|gap(?:-[xy])?|space-[xy])'
 TW_RADIUS = r'rounded(?:-[trblse]{1,2})?'
@@ -368,22 +443,23 @@ def function_call(token):
     return (match[1].lower(), match[2]) if match else None
 
 
-def color_literals(value):
-    """Hex and color functions; other functions (light-dark, gradients) are searched inside; var() and url() skipped."""
+def color_literals(value, keywords):
+    """Hex, color functions, and (if `keywords`) named colors as whole tokens. Other functions (light-dark,
+    gradients) are searched inside; var() and url() are skipped."""
     for token in split_values(value):
         call = function_call(token)
         if call is None:
-            if HEX.fullmatch(token):
+            if HEX.fullmatch(token) or (keywords and token.lower() in NAMED_COLORS):
                 yield token
         elif call[0] in COLOR_FUNCTIONS:
             yield token
         elif call[0] not in ('var', 'url'):
-            yield from color_literals(call[1])
+            yield from color_literals(call[1], keywords)
 
 
 def is_color(raw):
     call = function_call(raw)
-    return bool(HEX.fullmatch(raw) or (call and call[0] in COLOR_FUNCTIONS))
+    return bool(HEX.fullmatch(raw) or raw.lower() in NAMED_COLORS or (call and call[0] in COLOR_FUNCTIONS))
 
 
 def length_key(token):
@@ -429,9 +505,19 @@ class Inventory:
 
     def declaration(self, prop, value, location):
         value = re.sub(r'!important', '', value, flags=re.I)
-        for literal in color_literals(value):
-            self.add('color', color_key(literal), literal, location)
         prop = prop.lower()
+        for literal in color_literals(value, COLOR_PROPERTY.fullmatch(prop)):
+            self.add('color', color_key(literal), literal, location)
+        if prop == 'font':
+            # the size is the first token with a unit or % (weights are unitless; split_values drops /line-height);
+            # system fonts (menu, caption) and size keywords (small, larger) have none
+            for token in split_values(value):
+                call = function_call(token)
+                if re.fullmatch(r'-?(?:\d+\.?\d*|\.\d+)(?:%|[a-z]+)', token.lower()) or (
+                        call and call[0] in ('calc', 'min', 'max', 'clamp')):
+                    self.add('font-size', length_key(token), token, location)
+                    break
+            return
         if prop in ('gap', 'row-gap', 'column-gap') or re.fullmatch(r'(?:margin|padding)(?:-[\w-]+)?', prop):
             category, key = 'spacing', length_key
         elif re.fullmatch(r'top|right|bottom|left|inset(?:-[\w-]+)?', prop):
@@ -491,8 +577,11 @@ class Inventory:
             self.css(text, 0, locate, SASS_DECLARATION if suffix == '.sass' else DECLARATION, suffix != '.css')
             return
         text = blank(r'<!--.*?-->', text)
-        for match in re.finditer(r'<style\b[^>]*>(.*?)</style\s*>', text, re.S | re.I):
-            self.css(match[1], match.start(1), locate)
+        for match in re.finditer(r'<style\b([^>]*)>(.*?)</style\s*>', text, re.S | re.I):
+            lang = re.search(r'\blang\s*=\s*["\']?(\w+)', match[1])
+            lang = lang[1].lower() if lang else 'css'
+            self.css(match[2], match.start(2), locate, SASS_DECLARATION if lang == 'sass' else DECLARATION,
+                     lang in ('scss', 'sass', 'less'))
         for match in re.finditer(r'(?<![\w-])style\s*=\s*(["\'])(.*?)\1', text, re.S):
             self.css(match[2], match.start(2), locate)
         for match in CLASS_ATTR.finditer(text):
@@ -532,7 +621,7 @@ def scale_category(token):
 def design_scales(path):
     """Scale keys per category. Duplicate keys or broken references in scale tokens print FAIL lines and exit 2."""
     data, duplicates, _ = load_design(path)
-    failures = [f'[FAIL] duplicate-key {key}' for key in duplicates]
+    failures = [f'[FAIL] duplicate-key {key} (line {line})' for key, line in duplicates]
     scales = {category: set() for category in COMPARED}
     for token, value in resolve(dict(flatten(data))).items():
         category = scale_category(token)
