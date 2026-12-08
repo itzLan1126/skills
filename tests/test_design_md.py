@@ -519,6 +519,14 @@ class DesignMdTest(unittest.TestCase):
         self.assertEqual(fails, ['[FAIL] duplicate-key colors.text (line 4)', '[FAIL] duplicate-key colors (line 13)'])
         self.assertIn('[PASS] - text on background 21.00:1', result.stdout)
 
+    def test_root_merge_source_is_not_a_duplicate(self):
+        front = ('<<: {colors: {text: black, background: white}}\n'
+                 'colors: {text: white, background: white}\n')
+        result = self.check(doc(front), '--pair', 'text:background')
+        self.assertNotIn('duplicate-key', result.stdout)
+        self.assertIn('[FAIL] - text on background 1.00:1', result.stdout)  # the explicit override wins
+        self.assertEqual(result.returncode, 1)
+
     def test_embedded_style_language(self):
         self.write('App.vue', '<template><div /></template>\n<style lang="scss">\n// padding: 99px;\n'
                               '.a { padding: 8px; }\n</style>\n<style lang=\'sass\'>\n.b\n  color: red\n'

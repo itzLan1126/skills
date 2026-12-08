@@ -89,16 +89,16 @@ class DuplicateKeyLoader(yaml.SafeLoader):
         self.first_line, self.seen_top, self.duplicates = first_line, seen_top, duplicates
 
     def construct_document(self, node):
-        self.drop_duplicates(node, '', set())
+        self.drop_duplicates(node, '', set(), top=True)
         return super().construct_document(node)
 
-    def drop_duplicates(self, node, prefix, visited):
+    def drop_duplicates(self, node, prefix, visited, top=False):
         if id(node) in visited:  # aliases share nodes; an alias cycle is reported later by flatten()
             return
         visited.add(id(node))
         children = node.value if isinstance(node, yaml.SequenceNode) else []
         if isinstance(node, yaml.MappingNode):
-            keys, kept = (self.seen_top if not prefix else set()), []
+            keys, kept = (self.seen_top if top else set()), []
             for key_node, value_node in node.value:
                 path = prefix
                 if isinstance(key_node, yaml.ScalarNode) and key_node.tag != 'tag:yaml.org,2002:merge':
@@ -108,6 +108,7 @@ class DuplicateKeyLoader(yaml.SafeLoader):
                         continue
                     keys.add(key_node.value)
                 kept.append((key_node, value_node))
+                # A merge source (<<) is not the document root even at the top, so its keys never enter seen_top
                 self.drop_duplicates(value_node, path, visited)
             node.value = kept
         for child in children:
