@@ -392,7 +392,7 @@ class DesignMdTest(unittest.TestCase):
         self.assertEqual(set(self.rows(result, 'tailwind')),
                          {'text-lg/7', 'bg-red-500!', '!p-4', 'hover:bg-[#ff0000]/50',
                           'text-[color-mix(in_srgb,red,blue)]', 'text-[15px]', 'md:-mt-2'})
-        self.assertEqual(set(self.rows(result, 'color')), {'#ff0000', 'color-mix(in srgb,red,blue)'})
+        self.assertEqual(set(self.rows(result, 'color')), {'#ff0000/50', 'color-mix(in srgb,red,blue)'})
         self.assertEqual(set(self.rows(result, 'font-size')), {'15px'})
 
     def test_negative_durations_and_motion_scale(self):
@@ -536,6 +536,32 @@ class DesignMdTest(unittest.TestCase):
         result = self.inventory('.', '--design', str(design))
         self.assertEqual(self.off_scale(result), ['[OFF-SCALE] font-size 17px (1) a.css:1'])
         self.assertEqual(result.returncode, 1)
+
+    # ---------- round 5 regressions (PR #2 review of c851085) ----------
+
+    def test_tailwind_arbitrary_color_with_opacity_is_not_judged(self):
+        self.write('index.html', '<div class="bg-[#ff0000]/50 text-[rgb(0_0_0)]/[.3] bg-[#00ff00]"></div>\n')
+        result = self.inventory('.')
+        self.assertEqual(set(self.rows(result, 'tailwind')),
+                         {'bg-[#ff0000]/50', 'text-[rgb(0_0_0)]/[.3]', 'bg-[#00ff00]'})
+        self.assertEqual(set(self.rows(result, 'color')), {'#ff0000/50', 'rgb(0 0 0)/[.3]', '#00ff00'})
+        for token in ('"rgb(255 0 0 / 0.5)"', '"#ff0000"'):
+            with self.subTest(token=token):
+                design = self.write('DESIGN.md', doc(f'colors:\n  red: {token}\n  green: "#00ff00"\n'))
+                result = self.inventory('.', '--design', str(design))
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(self.off_scale(result), [])
+
+    def test_strings_comments_and_urls_scanned_together(self):
+        self.write('a.scss', '.a::before { content: "hello // world"; padding: 13px; }\n'
+                             '.b { background: url("https://x/a.png"); padding: 14px; }'
+                             ' .c { background: url(//cdn/a.png); padding: 15px; }\n'
+                             ".d::after { content: 'it\\'s // not'; margin: 16px; } // margin: 99px;\n")
+        self.write('b.css', '.e::before { content: "/*"; padding: 17px; /* real */ margin: 8px; }\n'
+                            '.f::before { content: "a\\"; padding: 98px"; margin: 5px; }\n'
+                            '.g { background: url(data:image/png;base64,AAA); padding: 6px; }\n')
+        self.assertEqual(set(self.rows(self.inventory('.'), 'spacing')),
+                         {'13px', '14px', '15px', '16px', '17px', '8px', '5px', '6px'})
 
 
 if __name__ == '__main__':

@@ -399,7 +399,10 @@ CATEGORIES = ('color', 'spacing', 'offset', 'font-size', 'radius', 'duration', '
 COMPARED = ('color', 'spacing', 'font-size', 'radius', 'duration')
 COLOR_FUNCTIONS = {'rgb', 'rgba', 'hsl', 'hsla', 'oklch', 'oklab', 'lab', 'lch', 'hwb', 'color', 'color-mix'}
 HEX = re.compile(r'#[0-9a-fA-F]{3,8}')
-STRING = r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\''
+# masking: strings run to the closing quote (a backslash escapes anything, newlines included); an unescaped
+# newline ends a CSS string early, so a stray quote cannot swallow the rest of the file
+STRINGS = {quote: re.compile(rf'{quote}(?:[^{quote}\\\n]|\\[\s\S])*{quote}?') for quote in '"\''}
+MASK_START = re.compile(r'/\*|//|["\']|(?<![\w-])url\(\s*(?=[^"\'\s)])', re.I)
 DECLARATION = re.compile(r'(?<![\w-])(--[\w-]+|[a-zA-Z][\w-]*)\s*:\s*([^;{}]*)(?=[;}]|\Z)')
 SASS_DECLARATION = re.compile(r'(?<![\w-])(--[\w-]+|[a-zA-Z][\w-]*)[ \t]*:[ \t]*([^;{}\n]*)(?=[;}\n]|\Z)')  # indented syntax
 # properties whose bare keywords are colors; elsewhere a word like `Red` (font-family: Red Hat) is not a color
@@ -416,6 +419,35 @@ TW_STANDARD = re.compile(
     rf'{TW_SPACING}-[\w.]+|text-(?:xs|sm|base|lg|[2-9]?xl)|{TW_RADIUS}(?:-(?:none|xs|sm|md|lg|[2-4]?xl|full))?'
     rf'|{TW_COLOR}-(?:(?:{TW_HUES})-\d{{2,3}}|black|white|transparent|current)')
 TW_ARBITRARY = re.compile(r'(-?[a-z]+(?:-[a-z]+)*)-\[(.+)\]', re.S)
+
+
+def mask_css(css, line_comments):
+    """Blank comments, strings, and unquoted url() contents in one left-to-right pass (offsets and newlines kept).
+
+    Whatever starts first wins, so `"// not a comment"`, `content: "/*"`, and `url(//cdn/a.png)` stay intact and a
+    `*/` inside a string closes nothing. `//` comments exist only in SCSS, Sass, and Less (`line_comments`).
+    """
+    parts, kept, search = [], 0, 0
+    while match := MASK_START.search(css, search):
+        token, start = match[0], match.start()
+        if token == '//' and not line_comments:
+            search = start + 1  # plain CSS: `//` is not a comment, but a `/*` may start at the second slash
+            continue
+        if token == '/*':
+            end = css.find('*/', start + 2)
+            end = len(css) if end < 0 else end + 2
+        elif token == '//':
+            end = css.find('\n', start)
+            end = len(css) if end < 0 else end
+        elif token in STRINGS:
+            end = STRINGS[token].match(css, start).end()
+        else:  # unquoted url(: keep "url(" and ")", blank the address (it may hold // or ;)
+            start = match.end()
+            end = css.find(')', start)
+            end = len(css) if end < 0 else end
+        parts += [css[kept:start], re.sub(r'[^\n]', ' ', css[start:end])]
+        kept = search = end
+    return ''.join(parts) + css[kept:]
 
 
 def blank(pattern, text):
@@ -534,19 +566,14 @@ class Inventory:
             self.add(category, key(token), token, location)
 
     def css(self, css, offset, locate, pattern=DECLARATION, line_comments=False):
-        # order matters: block comments, then // comments (a // inside /* */ must not eat the */), then strings,
-        # all before declarations are located, so `content: "a; padding: 99px"` adds nothing
-        css = blank(r'/\*.*?\*/', css)
-        if line_comments:
-            css = blank(r'(?<![:\w"\'(/])//[^\n]*', css)
-        css = blank(STRING, css)
-        for match in pattern.finditer(css):
+        # mask before locating declarations, so `content: "a; padding: 99px"` adds nothing
+        for match in pattern.finditer(mask_css(css, line_comments)):
             self.declaration(match[1], match[2], locate(offset + match.start()))
 
     def utility(self, cls, location):
         # classify without variants (md:hover:), the important modifier (!x or x!), or /opacity and /line-height
         base = re.split(r':(?![^\[]*\])', cls)[-1].strip('!')
-        base = re.sub(r'/(?:[\w.]+|\[[^\]]*\])$', '', base)
+        base, modifier = re.fullmatch(r'(.*?)(/(?:[\w.]+|\[[^\]]*\]))?', base, re.S).groups()
         if arbitrary := TW_ARBITRARY.fullmatch(base):
             prefix = arbitrary[1].lstrip('-')
             raw = re.sub(r'^(?:color|length):', '', arbitrary[2].replace('_', ' '))
@@ -555,7 +582,8 @@ class Inventory:
             elif re.fullmatch(TW_RADIUS, prefix):
                 category, key = 'radius', length_key(raw)
             elif re.fullmatch(TW_COLOR, prefix) and is_color(raw):
-                category, key = 'color', color_key(raw)
+                # bg-[#f00]/50 is translucent: list it as an unsupported value rather than judge its opaque base
+                category, key = 'color', (f'{one_line(raw).lower()}{modifier}', None) if modifier else color_key(raw)
             elif prefix == 'text' and length_key(raw):
                 category, key = 'font-size', length_key(raw)
             else:
