@@ -6,7 +6,7 @@ This repo contains personal skills in the [Agent Skills](https://agentskills.io/
 
 ## Installation
 
-Install all skills:
+Install skills:
 
 ```bash
 npx skills add itzLan1126/skills
@@ -14,10 +14,10 @@ npx skills add itzLan1126/skills
 
 ### Skills List
 
-| Skill                                      | Description                                                                                             | Install                                               |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| [`clean-pr`](skills/clean-pr/SKILL.md)     | Clean up local and remote branches and switch back to the default branch after a PR is merged or closed | `npx skills add itzLan1126/skills --skill clean-pr`   |
-| [`git-commit`](skills/git-commit/SKILL.md) | Inspect Git changes, organize logical commits, and write Conventional Commits messages                  | `npx skills add itzLan1126/skills --skill git-commit` |
+| Skill                                      | Description                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| [`clean-pr`](skills/clean-pr/SKILL.md)     | Clean up local and remote branches and switch back to the default branch after a PR is merged or closed |
+| [`git-commit`](skills/git-commit/SKILL.md) | Inspect Git changes, organize logical commits, and write Conventional Commits messages                  |
 
 ## License
 

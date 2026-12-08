@@ -6,7 +6,7 @@
 
 ## 安装
 
-安装所有技能:
+安装技能:
 
 ```bash
 npx skills add itzLan1126/skills
@@ -14,10 +14,10 @@ npx skills add itzLan1126/skills
 
 ### 技能列表
 
-| Skill                                      | 说明                                                   | 安装命令                                              |
-| ------------------------------------------ | ------------------------------------------------------ | ----------------------------------------------------- |
-| [`clean-pr`](skills/clean-pr/SKILL.md)     | PR 合并或关闭后，清理其本地及远程分支并切回默认分支    | `npx skills add itzLan1126/skills --skill clean-pr`   |
-| [`git-commit`](skills/git-commit/SKILL.md) | 检查 Git 改动、组织逻辑提交并编写 Conventional Commits | `npx skills add itzLan1126/skills --skill git-commit` |
+| Skill                                      | 说明                                                   |
+| ------------------------------------------ | ------------------------------------------------------ |
+| [`clean-pr`](skills/clean-pr/SKILL.md)     | PR 合并或关闭后，清理其本地及远程分支并切回默认分支    |
+| [`git-commit`](skills/git-commit/SKILL.md) | 检查 Git 改动、组织逻辑提交并编写 Conventional Commits |
 
 ## 许可证
 
