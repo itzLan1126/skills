@@ -17,6 +17,7 @@ npx skills add itzLan1126/skills
 | Skill                                      | Description                                                                                             |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | [`clean-pr`](skills/clean-pr/SKILL.md)     | Clean up local and remote branches and switch back to the default branch after a PR is merged or closed |
+| [`design-md`](skills/design-md/SKILL.md)   | Create or improve a project's DESIGN.md with tokens, decidable rules, and contrast checks               |
 | [`git-commit`](skills/git-commit/SKILL.md) | Inspect Git changes, organize logical commits, and write Conventional Commits messages                  |
 
 ## License
