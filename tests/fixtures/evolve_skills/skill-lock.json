@@ -1,0 +1,21 @@
+{
+  "version": 3,
+  "skills": {
+    "remote-skill": {
+      "source": "someone/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/someone/skills.git",
+      "skillPath": "skills/remote-skill/SKILL.md",
+      "installedAt": "2026-04-14T11:28:38.896Z",
+      "updatedAt": "2026-07-14T00:22:27.764Z"
+    },
+    "local-skill": {
+      "source": "{{SRC}}/local-skill",
+      "sourceType": "local",
+      "sourceUrl": "{{SRC}}/local-skill",
+      "skillPath": "SKILL.md",
+      "installedAt": "2026-06-29T09:54:49.062Z",
+      "updatedAt": "2026-06-29T09:54:49.062Z"
+    }
+  }
+}

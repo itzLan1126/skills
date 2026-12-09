@@ -1,0 +1,2 @@
+{"type": "permission-mode", "permissionMode": "default", "sessionId": "dddddddd-4444-4444-8444-444444444444"}
+{"type": "assistant", "sessionId": "dddddddd-4444-4444-8444-444444444444", "cwd": "{{HOME}}/proj", "timestamp": "2026-11-01T10:39:00Z", "isSidechain": false, "message": {"role": "assistant", "content": [{"type": "text", "text": "hello"}]}}

@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-02T09:00:00Z", "type": "session_meta", "payload": {"id": "ffffffff-6666-4666-8666-666666666666", "session_id": "ffffffff-6666-4666-8666-666666666666", "timestamp": "2026-11-02T09:00:00Z", "cwd": "{{HOME}}/web", "thread_source": "guardian_review"}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Assess the exact planned action"}]}}
