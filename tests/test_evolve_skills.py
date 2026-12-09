@@ -1179,7 +1179,8 @@ class VerifyChangesTest(VerifyBase):
     def test_stricter_frontmatter_and_links(self):  # S2
         good = 'description: Demo skill. Use when testing.'
         for bad in (f'{good}\nname: demo', "description: 'unterminated", 'description: "unterminated',
-                    f'{good}\ncompatibility: {"a" * 501}', f'{good}\nmetadata: plain', f'{good}\nallowed-tools:\n  - Read'):
+                    f'{good}\ncompatibility: {"a" * 501}', f'{good}\nmetadata: plain', f'{good}\nallowed-tools:\n  - Read',
+                    'description: Review changes: run tests', 'description: [a, b]'):  # last two: PR #4 review
             self.edit(good, bad)
             self.assertEqual(self.verify()[0], 1, bad)
             self.edit(bad, good)

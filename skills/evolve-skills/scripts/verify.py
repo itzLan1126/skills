@@ -128,8 +128,11 @@ def frontmatter(text):
         elif not first and rest:  # nested: only metadata may hold one, and only string-to-string pairs
             valid = key == 'metadata' and all(re.match(r'^[\w.-]+:\s+\S', r) for r in rest)
             meta[key] = {} if valid else None
-        else:
-            meta[key] = joined.strip()
+        else:  # a plain scalar: same limits as YAML, which test_spec.py's strictyaml enforces
+            value = re.split(r'\s#', joined, maxsplit=1)[0].strip()
+            if re.search(r':(\s|$)', value) or re.match(r'[\[\]{}&*!%@`]|[-?](\s|$)', value):
+                return None, f'{key}: unquoted value is not valid YAML (": " or a leading indicator); quote it'
+            meta[key] = value
     return meta, None
 
 
