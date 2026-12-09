@@ -15,7 +15,7 @@ Read this file only in the **discover** branch.
 Run:
 
 ```bash
-python3 scripts/sessions.py scan --since 30d
+python3 <skill-dir>/scripts/sessions.py scan --since 30d
 ```
 
 Optional flags only when requested by the user: `--source claude|codex|antigravity|all`, `--project SUBSTR`, `--include-automated`.

@@ -70,7 +70,7 @@ If the host environment does not support subagents, skip T1 and report that it w
 2. Randomize A/B labels with `verify.py blind` (use `<run>/base/skill/scripts/verify.py` when editing `evolve-skills` itself):
 
    ```bash
-   python3 scripts/verify.py blind --run <run>
+   python3 <skill-dir>/scripts/verify.py blind --run <run>
    ```
 
    This writes `<run>/t1/blind_input.md` (with old/new labels stripped) and `<run>/t1/mapping.json` (`{case_id: {"A": "old"|"new"}}`).
@@ -104,7 +104,7 @@ If the host environment does not support subagents, skip T1 and report that it w
 4. Restore old/new labels with `verify.py unblind` (same verifier path rule):
 
    ```bash
-   python3 scripts/verify.py unblind --run <run>
+   python3 <skill-dir>/scripts/verify.py unblind --run <run>
    ```
 
    This reads `mapping.json` and `grades.json`, validates every grade against the case's `expect` list and response text, and writes `<run>/t1/t1-result.json` with `old_pass`, `new_pass`, and `regressed` per case.
@@ -188,7 +188,7 @@ Run only when creating a skill or changing its `description`, and **only after t
 2. Run (using `<run>/base/skill/scripts/verify.py` when editing `evolve-skills` itself; `--run` must be this run's `<run>` directory):
 
    ```bash
-   python3 scripts/verify.py trigger --run <run> --skill-md <run>/draft/skill/SKILL.md --queries <run>/queries.json --runs 3 --timeout 30
+   python3 <skill-dir>/scripts/verify.py trigger --run <run> --skill-md <run>/draft/skill/SKILL.md --queries <run>/queries.json --runs 3 --timeout 30
    ```
 
    Defaults: `--runs 3`, `--timeout 30`. The script creates a temporary project at `<run>/trigger/proj/`, writes a temporary command file per query, runs `claude -p`, always cleans up temporary files and subprocesses, writes `<run>/trigger-result.json` (`[{query, should_trigger, hits, runs, pass}]`), and prints positive and negative pass rates.
