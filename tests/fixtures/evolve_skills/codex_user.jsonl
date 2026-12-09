@@ -1,0 +1,15 @@
+{"timestamp": "2026-11-02T09:00:00Z", "type": "session_meta", "payload": {"id": "eeeeeeee-5555-4555-8555-555555555555", "session_id": "eeeeeeee-5555-4555-8555-555555555555", "timestamp": "2026-11-02T09:00:00Z", "cwd": "{{HOME}}/web", "thread_source": "user"}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "## Skills\n- review: Review code. (file: /x/skills/review/SKILL.md)"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "# AGENTS.md instructions for /x\n\n<INSTRUCTIONS>\nskills: git-commit (file: skills/git-commit/SKILL.md)\n</INSTRUCTIONS>"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<environment_context>\n  <cwd>/x</cwd>\n</environment_context>"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<div>hello</div> 帮我看看这段 HTML"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "我先读 skill。"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "function_call", "name": "exec_command", "call_id": "k1", "arguments": "{\"cmd\": \"cat skills/review/SKILL.md\"}"}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "function_call_output", "call_id": "k1", "output": "---\nname: review\n---"}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "call_id": "k2", "input": "await tools.exec_command({cmd:\"npm test\"})"}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "custom_tool_call_output", "call_id": "k2", "output": [{"type": "input_text", "text": "{\"exit_code\":1,\"output\":\"1 failing\"}"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "event_msg", "payload": {"type": "turn_aborted", "reason": "interrupted"}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<skill>\n<name>handoff</name>\n<path>/x/skills/handoff/SKILL.md</path>\nbody\n</skill>"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "不对，撤销刚才的改动"}]}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "custom_tool_call", "name": "apply_patch", "call_id": "k3", "input": "*** Begin Patch\n*** Update File: skills/edited/SKILL.md\n@@\n-a\n+b\n*** End Patch"}}
+{"timestamp": "2026-11-02T09:00:00Z", "type": "response_item", "payload": {"type": "custom_tool_call_output", "call_id": "k3", "output": "Done"}}
