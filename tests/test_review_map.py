@@ -368,6 +368,16 @@ class ReviewMapTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.paths(result.stdout), {'pkg/a.py', 'top.py'})
 
+    def test_expect_detects_renumbered_ids(self):
+        self.commit({'base.py': 'x\n'})
+        self.write('a.py', 'a\n')
+        self.write('b.py', 'b\n')
+        old = re.search(r'patch ([0-9a-f]{12})', self.map_ok())[1]
+        self.git('add', 'a.py')  # same patch bytes, but a.py moves from U1 to H1 and b.py becomes U1
+        result = self.run_map('--extract', 'U1', '--expect', old)
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn('map changed', result.stderr)
+
     def test_submodule_change_ignores_diff_submodule_config(self):
         self.commit({'x.py': 'x\n'})
         sub = self.root / 'sub'

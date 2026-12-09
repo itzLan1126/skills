@@ -181,7 +181,9 @@ def counts(f):
 
 
 def global_hash(files):
-    return hashlib.sha256(''.join(f.hash for f in files).encode()).hexdigest()[:12]
+    # IDs are part of the fingerprint: staging a new file keeps its patch bytes but renumbers the units.
+    fingerprint = ''.join(f'{f.path}\0{f.hash}\0{",".join(u[0] for u in f.units)}\n' for f in files)
+    return hashlib.sha256(fingerprint.encode('utf-8', 'surrogateescape')).hexdigest()[:12]
 
 
 def print_map(files, description):
