@@ -22,7 +22,7 @@ Choose `<target>` from the user's request:
 - Explicit range: `--staged` (index vs `HEAD`, no untracked files), `REV` (`REV` vs working tree plus untracked files), or `A..B` / `A...B` (three-dot uses merge-base).
 - The change just made in this conversation: `<commit before it>..HEAD` if committed, otherwise omit `<target>`.
 - Default (no scope given): omit `<target>` (working tree and index vs `HEAD`, plus untracked files).
-- PR: run `gh pr view <n> --json baseRefName,headRefOid`. Continue only if `headRefOid` equals `git rev-parse HEAD`; `<target>` is then `origin/<baseRefName>...HEAD`. If the PR is not checked out locally, ask the user to check it out. If `origin/<baseRefName>` is missing, ask them to run `git fetch origin <baseRefName>`.
+- PR: run `gh pr view <n> --json baseRefName,baseRefOid,headRefOid`. Continue only if `headRefOid` equals `git rev-parse HEAD`; `<target>` is then `<baseRefOid>...HEAD`, the base tip GitHub compares against (a local `origin/<baseRefName>` may be stale and pull already-merged upstream commits into the review). If the PR is not checked out locally, ask the user to check it out. If `git cat-file -e <baseRefOid>^{commit}` fails, ask them to run `git fetch origin <baseRefName>`.
 
 Run `python3 <skill-dir>/scripts/review_map.py [<target>]`.
 
