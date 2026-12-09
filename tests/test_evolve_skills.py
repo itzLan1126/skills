@@ -319,6 +319,15 @@ class ClaudeSessionsTest(SessionsBase):
         self.assertEqual(summary['session_id'], SID_MAIN)
         self.assertEqual(self.run_script('sessions.py', 'digest', 'deadbeef', '--out', self.root / 'x').returncode, 2)
 
+    def test_claude_shell_reads_activate(self):  # PR #4 review
+        def call(i, command):
+            return {'role': 'assistant', 'id': f'a{i}', 'content': [
+                {'type': 'tool_use', 'id': f't{i}', 'name': 'Bash', 'input': {'command': command}}]}
+        path = self.write_claude('eeeeeeee', ['go', call(1, 'cat /p/skills/reader/SKILL.md'),
+                                              call(2, 'echo x >> /p/skills/writer/SKILL.md')])
+        summary, _, _ = self.digest(path)
+        self.assertEqual(summary['skills'], ['reader'])
+
 
 class CodexSessionsTest(SessionsBase):
     def test_excludes_automated_threads_and_detects_activation(self):  # 6.5 #6

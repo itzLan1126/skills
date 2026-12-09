@@ -372,6 +372,8 @@ def parse_claude(path, session):
                     session.activate(inp['skill'])
                 elif name in READ_TOOLS and (m := SKILL_FILE.search(str(inp.get('file_path', '')))):
                     session.activate(m[1])
+                elif name in SHELL_TOOLS and (m := READ_CMD.search(str(inp.get('command', '')))):
+                    session.activate(m[1])
 
 
 def parse_codex(path, session):
