@@ -368,6 +368,21 @@ class ReviewMapTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.paths(result.stdout), {'pkg/a.py', 'top.py'})
 
+    def test_submodule_change_ignores_diff_submodule_config(self):
+        self.commit({'x.py': 'x\n'})
+        sub = self.root / 'sub'
+        self.git('init', '-q', '-b', 'main', str(sub), cwd=self.root)
+        self.git('commit', '-q', '--allow-empty', '-m', 's1', cwd=sub)
+        self.git('-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', str(sub), 'sub')
+        self.git('commit', '-q', '-m', 'add sub')
+        self.git('commit', '-q', '--allow-empty', '-m', 's2', cwd=self.repo / 'sub')
+        for mode in ('log', 'diff'):
+            with self.subTest(mode=mode):
+                self.git('config', 'diff.submodule', mode)
+                out = self.map_ok()
+                self.assertEqual(self.entry(out, 'sub')[1], ['H1 @@ -1 +1 @@'])
+                self.assertIn('+Subproject commit ', self.map_ok('--extract', 'H1'))
+
 
 if __name__ == '__main__':
     unittest.main()

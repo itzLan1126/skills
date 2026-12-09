@@ -14,7 +14,8 @@ import subprocess
 import sys
 
 GIT = ['git', '-c', 'core.quotepath=false', '-c', 'diff.autoRefreshIndex=false']  # never write the index
-DIFF = ['diff', '--no-color', '--no-ext-diff', '-M', '-U3', '--src-prefix=a/', '--dst-prefix=b/']
+# --submodule=short: a user's diff.submodule=log|diff would replace the gitlink patch with a summary.
+DIFF = ['diff', '--no-color', '--no-ext-diff', '--submodule=short', '-M', '-U3', '--src-prefix=a/', '--dst-prefix=b/']
 BUDGET = 400
 LOCKS = {'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'uv.lock', 'poetry.lock', 'Cargo.lock',
          'Podfile.lock', 'go.sum'}
