@@ -378,6 +378,22 @@ class ReviewMapTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout)
         self.assertIn('map changed', result.stderr)
 
+    def test_unmerged_paths_stop_the_map(self):
+        self.commit({'a.py': 'base\n', 'b.py': 'b\n'})
+        self.git('switch', '-q', '-c', 'side')
+        self.commit({'a.py': 'side\n'})
+        self.git('switch', '-q', 'main')
+        self.commit({'a.py': 'main\n'})
+        subprocess.run(['git', 'merge', '-q', 'side'], cwd=self.repo, capture_output=True, env=self.env)
+        self.write('b.py', 'b2\n')
+        self.git('add', 'b.py')
+        for args in ([], ['--staged'], ['--check-coverage', 'H1']):
+            with self.subTest(args=args):
+                result = self.run_map(*args)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('unmerged path: a.py', result.stderr)
+
     def test_submodule_change_ignores_diff_submodule_config(self):
         self.commit({'x.py': 'x\n'})
         sub = self.root / 'sub'

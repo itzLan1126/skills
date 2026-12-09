@@ -259,6 +259,11 @@ def main():
         fail(f'not a git repository: {os.getcwd()}')
     os.chdir(top.stdout.removesuffix('\n'))
     diff_args, with_untracked, description = resolve(args.target, args.staged)
+    if '..' not in (args.target or ''):  # targets that read the index or worktree
+        # git diff shows a conflict as "* Unmerged path" (--staged) or a marker-filled edit (worktree).
+        unmerged = sorted({e.split('\t', 1)[1] for e in git('ls-files', '--unmerged', '-z').split('\0') if e})
+        if unmerged:
+            fail(f'unmerged path: {", ".join(unmerged)}; resolve the conflict before reviewing')
     files = tracked_files(diff_args) + (untracked_files() if with_untracked else [])
     if not files:
         print(f'empty diff: {description}', file=sys.stderr)

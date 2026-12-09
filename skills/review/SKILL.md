@@ -30,7 +30,7 @@ Run `python3 <skill-dir>/scripts/review_map.py [<target>]`.
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | Map produced (pinned SHA, `patch` hash, per-file hashes, IDs, risk tags), or `--check-coverage` printed `coverage: complete`.                                                                                                             |
 | `1`  | Empty diff (in Step 1, tell the user there are no reviewable changes and stop), or `--check-coverage` printed `missing`, `duplicate`, or `unknown`.                                                                                        |
-| `2`  | Map changed (`map changed: expected <hash>, now <current>; rerun the map` on stderr, empty stdout — rerun the map and migrate the ledger), or bad arguments, invalid ref, or not a git repository (relay stderr and stop).                |
+| `2`  | Map changed (`map changed: expected <hash>, now <current>; rerun the map` on stderr, empty stdout — rerun the map and migrate the ledger), or bad arguments, invalid ref, unresolved merge conflict, or not a git repository (relay stderr and stop).                |
 
 **Drift:** Any edit to the target can renumber IDs. On a `map changed` exit `2` or after any code edit, rerun `review_map.py [<target>]` and **migrate the ledger** by `(file path, file hash)`: for each file whose hash is unchanged, map its units to the new IDs by position within that file and keep their status; for each file whose hash changed, mark its reviewed units `stale` and inform the user.
 
