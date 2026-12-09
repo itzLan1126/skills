@@ -19,6 +19,7 @@ npx skills add itzLan1126/skills
 | [`clean-pr`](skills/clean-pr/SKILL.md)     | PR 合并或关闭后，清理其本地及远程分支并切回默认分支                |
 | [`design-md`](skills/design-md/SKILL.md)   | 创建或优化项目的 DESIGN.md，将设计原则写成 token、可执行规则与校验 |
 | [`git-commit`](skills/git-commit/SKILL.md) | 检查 Git 改动、组织逻辑提交并编写 Conventional Commits             |
+| [`review`](skills/review/SKILL.md)         | 引导用户亲自逐单元审查代码改动，提供改动地图、原始 diff 与上下文   |
 
 ## 许可证
 
