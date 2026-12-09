@@ -882,6 +882,35 @@ class CreateTest(SkillSourceBase):
         self.assertEqual(sorted(os.listdir(parent / 'fresh')), ['SKILL.md', 'mine.md'])
         self.assertEqual((parent / 'fresh' / 'SKILL.md').read_text(), 'user edit\n')
 
+    def test_create_restore_never_follows_symlinked_dirs(self):  # PR #4 review
+        parent = self.root / 'my-skills'
+        parent.mkdir()
+        run = self.create_run(parent)
+        (run / 'draft' / 'skill' / 'notes').mkdir()
+        (run / 'draft' / 'skill' / 'notes' / 'a.md').write_text('a\n')
+        self.approve(run)
+        self.ok('skill_source.py', 'apply', '--run', run)
+        shared = self.root / 'shared'
+        shared.mkdir()
+        (shared / 'a.md').write_text('a\n')  # identical content outside the skill
+        shutil.rmtree(parent / 'fresh' / 'notes')
+        (parent / 'fresh' / 'notes').symlink_to(shared)
+        out = self.ok('skill_source.py', 'restore', 'fresh')
+        self.assertEqual((shared / 'a.md').read_text(), 'a\n')
+        self.assertIn('notes/a.md', out['kept'])
+
+    def test_create_restore_refuses_a_symlinked_target(self):  # PR #4 review
+        parent = self.root / 'my-skills'
+        parent.mkdir()
+        run = self.create_run(parent)
+        self.ok('skill_source.py', 'apply', '--run', run)
+        shared = self.root / 'shared'
+        (parent / 'fresh').rename(shared)
+        (parent / 'fresh').symlink_to(shared)
+        result = self.run_script('skill_source.py', 'restore', 'fresh')
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertTrue((shared / 'SKILL.md').exists())
+
     def test_create_written_recorded_only_after_mkdir(self):  # fix2-5
         parent = self.root / 'my-skills'
         parent.mkdir()

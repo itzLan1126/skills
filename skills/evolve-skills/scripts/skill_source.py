@@ -589,6 +589,8 @@ def cmd_restore(args):
     state = load_json(state_path, 'state')
     status, target = state.get('status'), Path(state['target'])
     refuse_data_links(data)
+    if target.is_symlink():
+        fail(f'{target} is now a symlink; refusing to restore through it')
     if status == 'restored':
         fail(f'run {backup.name} was already restored', 1)
     if status == 'applied':
@@ -616,9 +618,11 @@ def cmd_restore(args):
         fault('restore:skill')
         if state['created']:
             # Remove a file only if it still holds exactly what apply wrote; edited or new files stay.
+            # Never look through a symlink: one anywhere on the path could point outside the skill.
             for rel, sha in sorted(state.get('post_files', {}).items()):
                 path = target / rel
-                if path.is_file() and not path.is_symlink() and file_sha(path) == sha:
+                linked = any((target / p).is_symlink() for p in Path(rel).parents if str(p) != '.')
+                if not linked and path.is_file() and not path.is_symlink() and file_sha(path) == sha:
                     path.unlink()
                 elif os.path.lexists(path):
                     kept.append(rel)
