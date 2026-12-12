@@ -14,9 +14,10 @@ Events (stdout, one per line):
   GONE <name>: <rex error>          pane can no longer be captured
   OUT-OF-SCOPE <path>               changed file in --repo matching no --allow glob (fnmatch; * crosses /);
                                     a move reports both paths; a path containing a newline is printed quoted;
-                                    with --read-only, paths already changed at launch are flagged only if they
-                                    change again (for agents that must not edit --repo)
+                                    with --read-only, paths already changed at launch are flagged only if their
+                                    content, executable bit, or symlink target changes again
   BRANCH <expected> -> <current>    --repo is no longer on --branch
+  HEAD <launch> -> <current>        with --read-only, HEAD moved (a commit, reset, or checkout) since launch
   FINISHED done=<names> other=<names>
 
 Exit: 0 every report says STATUS: DONE; 1 some agent is BLOCKED, EXITED or GONE;
@@ -27,7 +28,9 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -130,10 +133,21 @@ def changed_paths(repo):
 
 
 def fingerprint(repo, path):
+    file = Path(repo) / path
     try:
-        return hashlib.sha1((Path(repo) / path).read_bytes()).hexdigest()
-    except (FileNotFoundError, IsADirectoryError):
+        mode = file.lstat().st_mode
+    except FileNotFoundError:
         return None
+    if stat.S_ISLNK(mode):
+        return 'link', os.readlink(file)
+    if not stat.S_ISREG(mode):
+        return 'other'
+    return bool(mode & stat.S_IXUSR), hashlib.sha1(file.read_bytes()).hexdigest()
+
+
+def head(repo):
+    return subprocess.run(['git', '-C', repo, 'rev-parse', '-q', '--verify', 'HEAD'],
+                          capture_output=True, text=True).stdout.strip() or None
 
 
 @dataclass
@@ -144,14 +158,21 @@ class Repo:
     baseline: dict = field(default_factory=dict)
     flagged: set = field(default_factory=set)
     branch_seen: str | None = None
+    launch_head: str | None = None
+    head_seen: str | None = None
 
     def check(self):
-        """Emit BRANCH and OUT-OF-SCOPE events for changes since the last pass."""
+        """Emit BRANCH, HEAD, and OUT-OF-SCOPE events for changes since the last pass."""
         if self.branch:
             current = git(self.path, 'branch', '--show-current').strip()
             if current != self.branch and current != self.branch_seen:
                 print(f'BRANCH {self.branch} -> {current or "(detached)"}')
             self.branch_seen = current
+        if self.launch_head:
+            current = head(self.path) or '(none)'
+            if current != self.launch_head and current != self.head_seen:
+                print(f'HEAD {self.launch_head[:12]} -> {current[:12]}')
+            self.head_seen = current
         changed = changed_paths(self.path)
         for path in changed | self.baseline.keys():
             if path in self.flagged or any(fnmatch.fnmatch(path, g) for g in self.allow):
@@ -191,6 +212,7 @@ def main():
     repo = Repo(args.repo, args.branch, args.allow) if args.repo else None
     if repo and args.read_only:
         repo.baseline = {path: fingerprint(repo.path, path) for path in changed_paths(repo.path)}
+        repo.launch_head = head(repo.path) or '(none)'
     while True:
         for agent in agents:
             if agent.succeeded is None:

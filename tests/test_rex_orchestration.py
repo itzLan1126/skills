@@ -240,6 +240,38 @@ class WatchTest(unittest.TestCase):
         out = watch.finish()
         self.assertNotIn('notes/u.txt', out)
 
+    def test_read_only_flags_mode_symlink_and_commit(self):
+        self.repo = self.root / 'repo'
+        self.repo.mkdir()
+        self.git('init', '-q', '-b', 'main')
+        (self.repo / 'run.sh').write_text('echo hi\n')
+        (self.repo / 'run.sh').chmod(0o755)
+        (self.repo / 'a.txt').write_text('a\n')
+        (self.repo / 'same.txt').write_text('user\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'init')
+        for name in ('run.sh', 'a.txt'):  # pre-existing user work
+            with (self.repo / name).open('a') as f:
+                f.write('user\n')
+        (self.repo / 'same.txt').write_text('a\nuser\n')  # user work matching a.txt
+        self.pane('block:a', 'reviewing\n')
+        watch = self.start_watch('--stall', '0.1', '--repo', str(self.repo), '--read-only',
+                                 *self.agent('codex', 'block:a'))
+        watch.expect('STALLED codex')
+        (self.repo / 'run.sh').chmod(0o644)
+        (self.repo / 'a.txt').unlink()
+        (self.repo / 'a.txt').write_text('a\nuser\n')  # same content, new file: not an edit
+        (self.repo / 'same.txt').unlink()
+        (self.repo / 'same.txt').symlink_to('a.txt')  # same content behind a symlink
+        watch.expect('OUT-OF-SCOPE run.sh')
+        watch.expect('OUT-OF-SCOPE same.txt')
+        self.git('commit', '-qam', 'agent commit')
+        watch.expect('HEAD ')
+        self.report('codex', 'STATUS: DONE\n')
+        out = watch.finish()
+        self.assertNotIn('OUT-OF-SCOPE a.txt', out)
+        self.assertEqual(out.count('HEAD '), 1)
+
     def test_rename_into_allowed_dir_flags_source(self):
         self.repo = self.root / 'repo'
         self.repo.mkdir()

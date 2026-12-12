@@ -60,7 +60,7 @@ python3 <skill-dir>/scripts/watch.py --agent <name> <block> <report> [--agent ..
 
 Repeat `--allow '<glob>'` once per glob (`fnmatch`; `*` crosses `/`), passing the union of every owner's globs (including the orchestrator's own) plus any pre-existing changed paths recorded in Step 1. Completion is decided solely by the report file: pane markers do not count because the pane echoes the prompt containing them.
 
-**Read-only agents** (the Codex reviewer and Consult agents) can still write to `<repo>`, so watch them with `--repo <repo> --read-only`: any `OUT-OF-SCOPE` then means the agent changed `<repo>`, including files that were already changed at launch.
+**Read-only agents** (the Codex reviewer and Consult agents) can still write to `<repo>`, so watch them with `--repo <repo> --read-only`: any `OUT-OF-SCOPE` or `HEAD` event then means the agent changed `<repo>`: a file (including the content, executable bit, or symlink target of one already changed at launch) or a commit.
 
 Run `python3 <skill-dir>/scripts/watch.py --help` for what each event and exit code means. The watcher exits `0` only when every report ends with exactly `STATUS: DONE`. Act on each event:
 
@@ -73,6 +73,7 @@ Run `python3 <skill-dir>/scripts/watch.py --help` for what each event and exit c
 | `GONE`         | Same as `EXITED`                                                                                                                 |
 | `OUT-OF-SCOPE` | Applies only to post-launch changes (never revert pre-existing user work): have the owner revert, or widen ownership if unowned |
 | `BRANCH`       | Stop workers, switch back to the expected branch, then continue                                                                  |
+| `HEAD`         | A read-only agent committed or moved `HEAD`: stop it and report `git log` to the user; never reset without approval             |
 | `FINISHED`     | Check the exit code and proceed                                                                                                  |
 
 ## Human gates
@@ -118,9 +119,9 @@ Launch only the implementation/docs workers ([Launch](#launch)) — wait until S
 
 1. Run the project's full checks. Confirm `git status` matches ownership (plus any recorded pre-existing paths) and `<repo>` is still on the working branch.
 2. Write `<work>/codex-task.md` for a read-only review (edit nothing except `<work>/codex-review.md`) of every change on the branch (including untracked files): plan conformance, correctness and edge cases, and code–docs consistency. Give the plan's absolute path (normally in `<work>`, plus any excluded plan path in `<repo>`); require findings by severity tagged **Blocker** or **Suggestion** with `file:line`, trigger, wrong result, and suggested fix, each confirmed in code first (list unconfirmed items as open questions), written to `<work>/codex-review.md` ending with `STATUS: DONE` (or `STATUS: BLOCKED <reason>`).
-3. Launch `codex` ([Launch](#launch)) and watch `--agent codex <block> <work>/codex-review.md` with `--repo <repo> --read-only` ([Watch](#watch)). On `STATUS: BLOCKED` (watcher exits `1`), resolve the cause and rerun the review.
+3. Launch `codex` ([Launch](#launch)) and watch `--agent codex <block> <work>/codex-review.md` with `--repo <repo> --read-only` ([Watch](#watch)). On `STATUS: BLOCKED` (watcher exits `1`), resolve the cause, rename the old report to `<work>/codex-review-blocked-N.md` (the watcher treats an existing `STATUS:` line as final), and rerun the review.
 
-**Done when:** `watch.py` exits `0` (`<work>/codex-review.md` ends with exactly `STATUS: DONE`), with no `OUT-OF-SCOPE` event.
+**Done when:** `watch.py` exits `0` (`<work>/codex-review.md` ends with exactly `STATUS: DONE`), with no `OUT-OF-SCOPE` or `HEAD` event.
 
 ### 5. Fix round
 
