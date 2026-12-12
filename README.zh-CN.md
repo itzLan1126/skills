@@ -14,13 +14,14 @@ npx skills add itzLan1126/skills
 
 ### 技能列表
 
-| Skill                                            | 说明                                                               |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| [`clean-pr`](skills/clean-pr/SKILL.md)           | PR 合并或关闭后，清理其本地及远程分支并切回默认分支                |
-| [`design-md`](skills/design-md/SKILL.md)         | 创建或优化项目的 DESIGN.md，将设计原则写成 token、可执行规则与校验 |
-| [`evolve-skills`](skills/evolve-skills/SKILL.md) | 根据会话历史新建或优化自有 skill，附证据引用、前后对比与显式审批   |
-| [`git-commit`](skills/git-commit/SKILL.md)       | 检查 Git 改动、组织逻辑提交并编写 Conventional Commits             |
-| [`review`](skills/review/SKILL.md)               | 引导用户亲自逐单元审查代码改动，提供改动地图、原始 diff 与上下文   |
+| Skill                                                    | 说明                                                                         |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`clean-pr`](skills/clean-pr/SKILL.md)                   | PR 合并或关闭后，清理其本地及远程分支并切回默认分支                          |
+| [`design-md`](skills/design-md/SKILL.md)                 | 创建或优化项目的 DESIGN.md，将设计原则写成 token、可执行规则与校验           |
+| [`evolve-skills`](skills/evolve-skills/SKILL.md)         | 根据会话历史新建或优化自有 skill，附证据引用、前后对比与显式审批             |
+| [`git-commit`](skills/git-commit/SKILL.md)               | 检查 Git 改动、组织逻辑提交并编写 Conventional Commits                       |
+| [`review`](skills/review/SKILL.md)                       | 引导用户亲自逐单元审查代码改动，提供改动地图、原始 diff 与上下文             |
+| [`rex-orchestration`](skills/rex-orchestration/SKILL.md) | 在 Rex 窗口中编排 Claude、Codex 与 Antigravity Agent，协作实现计划或只读讨论 |
 
 ## 许可证
 
