@@ -38,7 +38,7 @@ class GitCommitTest(unittest.TestCase):
     def hunk_ids(self):
         listed = self.run_script('hunks', 'app.txt')
         self.assertEqual(listed.returncode, 0, listed.stderr)
-        return [line[1:-1] for line in listed.stdout.splitlines() if line.startswith('[')]
+        return [line[7:] for line in listed.stdout.splitlines() if line.startswith('[HUNK] ')]
 
     def test_lint_accepts_valid_messages(self):
         for message in ('fix(auth): reject expired tokens\n',
@@ -132,7 +132,7 @@ class GitCommitTest(unittest.TestCase):
         self.git('add', 'app.txt')
         result = self.run_script('commit', input='feat: add more\n\nBody line.\n')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, self.git('log', '-1', '--format=%h feat: add more'))
+        self.assertEqual(result.stdout, self.git('log', '-1', '--format=[DONE] committed %h feat: add more'))
         self.assertEqual(self.git('log', '-1', '--format=%B'), 'feat: add more\n\nBody line.\n\n')
 
     def test_commit_blocked_by_lint(self):
@@ -188,11 +188,18 @@ class GitCommitTest(unittest.TestCase):
                 (self.repo / 'app.txt').write_bytes(new)
                 listed = subprocess.run(['python3', str(SCRIPT), 'hunks', 'app.txt'], cwd=self.repo, env=ENV,
                                         capture_output=True).stdout.decode('latin-1')
-                ids = [line[1:-1] for line in listed.splitlines() if line.startswith('[')]
+                ids = [line[7:] for line in listed.splitlines() if line.startswith('[HUNK] ')]
                 result = self.run_script('stage', 'app.txt', *ids)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 staged = subprocess.run(['git', 'show', ':app.txt'], cwd=self.repo, env=ENV, capture_output=True)
                 self.assertEqual(staged.stdout, new)
+
+    def test_unreadable_message_file(self):
+        for command in ('lint', 'commit'):
+            with self.subTest(command=command):
+                result = self.run_script(command, 'no-such-message.txt')
+                self.assertEqual(result.returncode, 1)
+                self.assertRegex(result.stderr, r'\A\[ERROR\] cannot read no-such-message.txt: .*\n\Z')
 
 
 if __name__ == '__main__':

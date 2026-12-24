@@ -323,7 +323,7 @@ class DesignMdTest(unittest.TestCase):
                            self.inventory('.', '--design', str(design))):
                 with self.subTest(front=front, command=result.args[2]):
                     self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-                    self.assertTrue(result.stderr.startswith('error: '), result.stderr)
+                    self.assertTrue(result.stderr.startswith('[ERROR] '), result.stderr)
                     self.assertNotIn('Traceback', result.stderr)
 
     def test_hue_units_and_non_finite_numbers(self):

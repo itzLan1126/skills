@@ -35,6 +35,6 @@ The script, in order:
 
 ## Report
 
-Relay the script's output lines to the user. Exit code `1` means a stop condition; report the `stop:` reason and do nothing else. Do not retry, stash, merge, close the PR, or finish the remaining steps by hand. Exit code `2` means the number was invalid.
+Relay the script's output lines to the user. Exit code `1` means a stop condition; report the `[ERROR]` reason and do nothing else. Do not retry, stash, merge, close the PR, or finish the remaining steps by hand. Exit code `2` means the number was invalid.
 
 A deleted branch of a merged or closed PR can be restored from the PR page on GitHub ("Restore branch").

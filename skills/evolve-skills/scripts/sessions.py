@@ -2,7 +2,7 @@
 # Usage: sessions.py scan   --since 30d [--source claude|codex|antigravity|all] [--project SUBSTR] [--include-automated]
 #        sessions.py list   (--skill NAME | --without-skill NAME) --since ISO|Nd [--grep RE] [--tool-grep RE] [--source ...]
 #        sessions.py digest PATH|SESSION_ID [--skill NAME] --out DIR
-# Exit codes: 0 done, 2 invalid input or session not found. Results go to stdout as JSON, warnings to stderr.
+# Exit codes: 0 done, 2 invalid input or session not found. Results go to stdout as JSON, status lines to stderr.
 """Entry point only: Python caches the bytecode of imported modules, never of the script it is given."""
 import sys
 

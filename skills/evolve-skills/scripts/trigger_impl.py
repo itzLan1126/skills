@@ -9,8 +9,9 @@ import subprocess
 import sys
 import time
 
+from fastcli import fail, report
 from skill_source_impl import read_bytes, runs_root, write_text
-from verify_impl import fail, frontmatter, load_json
+from verify_impl import frontmatter, load_json
 
 PARALLEL = 4  # each run waits seconds for the model; more at once risks rate limits, which count as errors
 
@@ -95,7 +96,7 @@ def attempt_all(claude, projects, skill, queries, timeout):
                     try:
                         attempt = Attempt(claude, free[-1], skill, query, timeout)
                     except OSError as error:
-                        print(f'warning: could not start {claude}: {error}', file=sys.stderr)
+                        report('WARN', f'could not start {claude}: {error}', sys.stderr)
                         outcomes[index] = 'error'
                         continue
                     active[index] = attempt
@@ -155,7 +156,7 @@ def run_trigger(args):
     errors = sum(r['errors'] for r in results)
     print(json.dumps({**summary, 'errors': errors, 'result': f'{run}/trigger-result.json'}, indent=2))
     if errors:
-        print(f'error: {errors} run(s) failed to start or produced no stream-json; those queries are not counted as '
-              'misses. Check `claude -p` works in a terminal.', file=sys.stderr)
+        report('ERROR', f'{errors} run(s) failed to start or produced no stream-json; those queries are not counted as '
+               'misses. Check `claude -p` works in a terminal.', sys.stderr)
         return 1
     return 0

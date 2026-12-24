@@ -19,7 +19,7 @@ You are the **orchestrator** running inside a Rex terminal: you coordinate other
 Follow the user's role assignment. When the user does not assign roles, use this default split:
 
 | Role               | Who            | Owns                       |
-| ------------------ | -------------- | -------------------------- |
+| ------------------ | ---------------- | -------------------------- |
 | Plan, code, tests  | Orchestrator   | Scripts, tests, data files |
 | Docs               | `agy` worker   | `SKILL.md`, docs, READMEs  |
 | Review (read-only) | `codex` worker | Nothing; writes one report |
@@ -60,25 +60,25 @@ python3 <skill-dir>/scripts/watch.py --agent <name> <block> <report> [--agent ..
 
 Repeat `--allow '<glob>'` once per glob (`fnmatch`; `*` crosses `/`), passing the union of every owner's globs (including the orchestrator's own) plus any pre-existing changed paths recorded in Step 1. Completion is decided solely by the report file: pane markers do not count because the pane echoes the prompt containing them.
 
-**Read-only agents** (the Codex reviewer and Consult agents) can still write to `<repo>`, so watch them with `--repo <repo> --read-only`: any `OUT-OF-SCOPE` or `HEAD` event then means the agent changed `<repo>`: a file (including the content, executable bit, or symlink target of one already changed at launch) or a commit.
+**Read-only agents** (the Codex reviewer and Consult agents) can still write to `<repo>`, so watch them with `--repo <repo> --read-only`: any `[OUT-OF-SCOPE]` or `[HEAD]` event then means the agent changed `<repo>`: a file (including the content, executable bit, or symlink target of one already changed at launch) or a commit.
 
 Run `python3 <skill-dir>/scripts/watch.py --help` for what each event and exit code means. The watcher exits `0` only when every report ends with exactly `STATUS: DONE`. Act on each event:
 
-| Event          | Orchestrator action                                                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `REPORT`       | Read the report; verify its claims against `git status` and the files                                                            |
-| `ATTENTION`    | Capture the pane to confirm a prompt is actually waiting; if so, follow [Human gates](#human-gates)                              |
-| `STALLED`      | Capture the pane; if idle without a report, nudge it to finish and write the report                                              |
-| `EXITED`       | Read the pane; relaunch or report the failure                                                                                    |
-| `GONE`         | Same as `EXITED`                                                                                                                 |
-| `OUT-OF-SCOPE` | Applies only to post-launch changes (never revert pre-existing user work): have the owner revert, or widen ownership if unowned |
-| `BRANCH`       | Stop workers, switch back to the expected branch, then continue                                                                  |
-| `HEAD`         | A read-only agent committed or moved `HEAD`: stop it and report `git log` to the user; never reset without approval             |
-| `FINISHED`     | Check the exit code and proceed                                                                                                  |
+| Event            | Orchestrator action                                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `[REPORT]`       | Read the report; verify its claims against `git status` and the files                                                            |
+| `[ATTENTION]`    | Capture the pane to confirm a prompt is actually waiting; if so, follow [Human gates](#human-gates)                              |
+| `[STALLED]`      | Capture the pane; if idle without a report, nudge it to finish and write the report                                              |
+| `[EXITED]`       | Read the pane; relaunch or report the failure                                                                                    |
+| `[GONE]`         | Same as `[EXITED]`                                                                                                               |
+| `[OUT-OF-SCOPE]` | Applies only to post-launch changes (never revert pre-existing user work): have the owner revert, or widen ownership if unowned |
+| `[BRANCH]`       | Stop workers, switch back to the expected branch, then continue                                                                  |
+| `[HEAD]`         | A read-only agent committed or moved `HEAD`: stop it and report `git log` to the user; never reset without approval             |
+| `[FINISHED]`     | Check the exit code and proceed                                                                                                  |
 
 ## Human gates
 
-`ATTENTION` is a signal to check, not proof — normal output can match the pattern, so capture the pane first to confirm a prompt is really waiting. Trust-folder, permission, login, account-eligibility, hook-review, and update prompts in worker panes belong to the user; `codex` shows trust-folder and hook-review prompts before it starts. Never send Enter or approval keys to clear them. Report the window label, the exact prompt, and your recommended option to the user, then keep watching.
+`[ATTENTION]` is a signal to check, not proof — normal output can match the pattern, so capture the pane first to confirm a prompt is really waiting. Trust-folder, permission, login, account-eligibility, hook-review, and update prompts in worker panes belong to the user; `codex` shows trust-folder and hook-review prompts before it starts. Never send Enter or approval keys to clear them. Report the window label, the exact prompt, and your recommended option to the user, then keep watching.
 
 After the user accepts a trust prompt, capture the pane: `agy` can drop its start prompt after the trust dialog. If the pane is idle without starting, resend the prompt with `rex send --submit -b <block> "<prompt>"`.
 
@@ -121,7 +121,7 @@ Launch only the implementation/docs workers ([Launch](#launch)) — wait until S
 2. Write `<work>/codex-task.md` for a read-only review (edit nothing except `<work>/codex-review.md`) of every change on the branch (including untracked files): plan conformance, correctness and edge cases, and code–docs consistency. Give the plan's absolute path (normally in `<work>`, plus any excluded plan path in `<repo>`); require findings by severity tagged **Blocker** or **Suggestion** with `file:line`, trigger, wrong result, and suggested fix, each confirmed in code first (list unconfirmed items as open questions), written to `<work>/codex-review.md` ending with `STATUS: DONE` (or `STATUS: BLOCKED <reason>`).
 3. Launch `codex` ([Launch](#launch)) and watch `--agent codex <block> <work>/codex-review.md` with `--repo <repo> --read-only` ([Watch](#watch)). On `STATUS: BLOCKED` (watcher exits `1`), resolve the cause, rename the old report to `<work>/codex-review-blocked-N.md` (the watcher treats an existing `STATUS:` line as final), and rerun the review.
 
-**Done when:** `watch.py` exits `0` (`<work>/codex-review.md` ends with exactly `STATUS: DONE`), with no `OUT-OF-SCOPE` or `HEAD` event.
+**Done when:** `watch.py` exits `0` (`<work>/codex-review.md` ends with exactly `STATUS: DONE`), with no `[OUT-OF-SCOPE]` or `[HEAD]` event.
 
 ### 5. Fix round
 

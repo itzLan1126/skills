@@ -113,19 +113,19 @@ class WatchTest(unittest.TestCase):
         self.report('gemini', 'notes\nSTATUS: DONE')
         r = self.run_watch(*self.agent('claude', 'block:a'), *self.agent('gemini', 'block:b'))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('REPORT claude: STATUS: DONE', r.stdout)
-        self.assertIn('REPORT gemini: STATUS: DONE', r.stdout)
-        self.assertIn('FINISHED done=claude,gemini other=-', r.stdout)
+        self.assertIn('[REPORT] claude: STATUS: DONE', r.stdout)
+        self.assertIn('[REPORT] gemini: STATUS: DONE', r.stdout)
+        self.assertIn('[FINISHED] done=claude,gemini other=-', r.stdout)
 
     def test_status_only_counts_on_last_line_of_report(self):
         self.pane('block:a', '> ...last line must be STATUS: DONE\n')
         self.report('claude', 'STATUS: DONE\nstill writing...\n')
         watch = self.start_watch('--stall', '0.1', *self.agent('claude', 'block:a'))
-        watch.expect('STALLED claude')
+        watch.expect('[STALLED] claude')
         self.report('claude', 'final\nSTATUS: DONE\n')
         out = watch.finish()
         self.assertEqual(watch.proc.returncode, 0)
-        self.assertEqual(out.count('REPORT claude'), 1)
+        self.assertEqual(out.count('[REPORT] claude'), 1)
 
     def test_blocked_and_exited_exit_one(self):
         self.pane('block:a', 'x\n')
@@ -134,27 +134,27 @@ class WatchTest(unittest.TestCase):
         self.exited('block:b', 3)
         r = self.run_watch(*self.agent('claude', 'block:a'), *self.agent('codex', 'block:b'))
         self.assertEqual(r.returncode, 1)
-        self.assertIn('REPORT claude: STATUS: BLOCKED spec section missing', r.stdout)
-        self.assertIn('EXITED codex: exit 3', r.stdout)
-        self.assertIn('FINISHED done=- other=claude,codex', r.stdout)
+        self.assertIn('[REPORT] claude: STATUS: BLOCKED spec section missing', r.stdout)
+        self.assertIn('[EXITED] codex: exit 3', r.stdout)
+        self.assertIn('[FINISHED] done=- other=claude,codex', r.stdout)
 
     def test_gone_pane(self):
         r = self.run_watch(*self.agent('claude', 'block:missing'))
         self.assertEqual(r.returncode, 1)
-        self.assertIn('GONE claude: block not found', r.stdout)
+        self.assertIn('[GONE] claude: block not found', r.stdout)
 
     def test_attention_once_per_prompt_and_no_status_bar_false_positive(self):
         self.pane('block:a', 'Accessing workspace\nDo you trust the contents of this folder?\n> Yes, I trust this folder\n')
         self.pane('block:b', 'Ran 3 commands\n                 auto-approved · Gemini · high\n')
         watch = self.start_watch('--stall', '0.1', *self.agent('gemini', 'block:a'), *self.agent('other', 'block:b'))
-        watch.expect('ATTENTION gemini')
-        watch.expect('STALLED gemini')
-        watch.expect('STALLED other')
+        watch.expect('[ATTENTION] gemini')
+        watch.expect('[STALLED] gemini')
+        watch.expect('[STALLED] other')
         self.report('gemini', 'STATUS: DONE\n')
         self.report('other', 'STATUS: DONE\n')
         out = watch.finish()
-        self.assertEqual(out.count('ATTENTION gemini: Do you trust the contents of this folder?'), 1)
-        self.assertNotIn('ATTENTION other', out)
+        self.assertEqual(out.count('[ATTENTION] gemini: Do you trust the contents of this folder?'), 1)
+        self.assertNotIn('[ATTENTION] other', out)
 
     def test_attention_on_codex_trust_prompt_and_blocked_status(self):
         self.pane('block:a', 'Folder access\n  Trust this folder? Codex can read, edit, and run files here\n')
@@ -162,29 +162,29 @@ class WatchTest(unittest.TestCase):
         (self.state / 'block_b.program_status').write_text(
             '{"records": [{"state": "blocked", "kind": "permission", "msg": "Run rm -rf build?"}]}')
         watch = self.start_watch('--stall', '0.1', *self.agent('codex', 'block:a'), *self.agent('claude', 'block:b'))
-        watch.expect('ATTENTION codex')
-        watch.expect('STALLED claude')
+        watch.expect('[ATTENTION] codex')
+        watch.expect('[STALLED] claude')
         self.report('codex', 'STATUS: DONE\n')
         self.report('claude', 'STATUS: DONE\n')
         out = watch.finish()
-        self.assertIn('ATTENTION codex: Trust this folder? Codex can read, edit, and run files here', out)
-        self.assertEqual(out.count('ATTENTION claude: permission Run rm -rf build?'), 1)
+        self.assertIn('[ATTENTION] codex: Trust this folder? Codex can read, edit, and run files here', out)
+        self.assertEqual(out.count('[ATTENTION] claude: permission Run rm -rf build?'), 1)
 
     def test_undecodable_report_still_reports_status(self):
         self.pane('block:a', 'x\n')
         (self.root / 'claude-report.md').write_bytes(b'caf\xe9\nSTATUS: DONE\n')
         r = self.run_watch(*self.agent('claude', 'block:a'))
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn('REPORT claude: STATUS: DONE', r.stdout)
+        self.assertIn('[REPORT] claude: STATUS: DONE', r.stdout)
 
     def test_stall_reported_once(self):
         self.pane('block:a', 'idle prompt\n')
         watch = self.start_watch('--stall', '0.1', *self.agent('claude', 'block:a'))
-        watch.expect('STALLED claude')
+        watch.expect('[STALLED] claude')
         time.sleep(0.3)
         self.report('claude', 'STATUS: DONE\n')
         out = watch.finish()
-        self.assertEqual(out.count('STALLED claude'), 1)
+        self.assertEqual(out.count('[STALLED] claude'), 1)
 
     def git(self, *args):
         subprocess.run(['git', '-C', str(self.repo), *args], env=self.env, check=True, capture_output=True)
@@ -207,15 +207,15 @@ class WatchTest(unittest.TestCase):
         (self.repo / 'other.py').write_text('y\n')
         self.git('mv', 'old.txt', 'new.txt')
         for path in ('other.py', 'old.txt', 'new.txt'):
-            watch.expect(f'OUT-OF-SCOPE {path}')
+            watch.expect(f'[OUT-OF-SCOPE] {path}')
         self.git('switch', '-q', 'main')
-        watch.expect('BRANCH feat/x -> main')
+        watch.expect('[BRANCH] feat/x -> main')
         self.report('claude', 'STATUS: DONE\n')
         out = watch.finish()
         self.assertEqual(watch.proc.returncode, 0)
-        flagged = sorted(l for l in out.splitlines() if l.startswith('OUT-OF-SCOPE'))
-        self.assertEqual(flagged, ['OUT-OF-SCOPE new.txt', 'OUT-OF-SCOPE old.txt', 'OUT-OF-SCOPE other.py'])
-        self.assertEqual(out.count('BRANCH feat/x -> main'), 1)
+        flagged = sorted(l for l in out.splitlines() if l.startswith('[OUT-OF-SCOPE]'))
+        self.assertEqual(flagged, ['[OUT-OF-SCOPE] new.txt', '[OUT-OF-SCOPE] old.txt', '[OUT-OF-SCOPE] other.py'])
+        self.assertEqual(out.count('[BRANCH] feat/x -> main'), 1)
 
     def test_read_only_flags_only_changes_after_launch(self):
         self.repo = self.root / 'repo'
@@ -230,12 +230,12 @@ class WatchTest(unittest.TestCase):
         self.pane('block:a', 'reviewing\n')
         watch = self.start_watch('--stall', '0.1', '--repo', str(self.repo), '--read-only',
                                  *self.agent('codex', 'block:a'))
-        watch.expect('STALLED codex')
+        watch.expect('[STALLED] codex')
         self.git('add', 'notes/u.txt')
         (self.repo / 'a.txt').write_text('agent edit\n')
         (self.repo / 'b.txt').write_text('new\n')
-        watch.expect('OUT-OF-SCOPE a.txt')
-        watch.expect('OUT-OF-SCOPE b.txt')
+        watch.expect('[OUT-OF-SCOPE] a.txt')
+        watch.expect('[OUT-OF-SCOPE] b.txt')
         self.report('codex', 'STATUS: DONE\n')
         out = watch.finish()
         self.assertNotIn('notes/u.txt', out)
@@ -257,20 +257,20 @@ class WatchTest(unittest.TestCase):
         self.pane('block:a', 'reviewing\n')
         watch = self.start_watch('--stall', '0.1', '--repo', str(self.repo), '--read-only',
                                  *self.agent('codex', 'block:a'))
-        watch.expect('STALLED codex')
+        watch.expect('[STALLED] codex')
         (self.repo / 'run.sh').chmod(0o644)
         (self.repo / 'a.txt').unlink()
         (self.repo / 'a.txt').write_text('a\nuser\n')  # same content, new file: not an edit
         (self.repo / 'same.txt').unlink()
         (self.repo / 'same.txt').symlink_to('a.txt')  # same content behind a symlink
-        watch.expect('OUT-OF-SCOPE run.sh')
-        watch.expect('OUT-OF-SCOPE same.txt')
+        watch.expect('[OUT-OF-SCOPE] run.sh')
+        watch.expect('[OUT-OF-SCOPE] same.txt')
         self.git('commit', '-qam', 'agent commit')
-        watch.expect('HEAD ')
+        watch.expect('[HEAD] ')
         self.report('codex', 'STATUS: DONE\n')
         out = watch.finish()
-        self.assertNotIn('OUT-OF-SCOPE a.txt', out)
-        self.assertEqual(out.count('HEAD '), 1)
+        self.assertNotIn('[OUT-OF-SCOPE] a.txt', out)
+        self.assertEqual(out.count('[HEAD] '), 1)
 
     def test_rename_into_allowed_dir_flags_source(self):
         self.repo = self.root / 'repo'
@@ -284,7 +284,7 @@ class WatchTest(unittest.TestCase):
         self.pane('block:a', 'w\n')
         self.report('claude', 'STATUS: DONE\n')
         r = self.run_watch('--repo', str(self.repo), '--allow', 'skills/x/*', *self.agent('claude', 'block:a'))
-        self.assertIn('OUT-OF-SCOPE secret.cfg', r.stdout)
+        self.assertIn('[OUT-OF-SCOPE] secret.cfg', r.stdout)
         self.assertNotIn('skills/x/secret.cfg', r.stdout)
 
     def test_done_requires_exact_status_line(self):
@@ -292,24 +292,24 @@ class WatchTest(unittest.TestCase):
         self.report('claude', 'STATUS: DONE_WITH_ERRORS\n')
         r = self.run_watch(*self.agent('claude', 'block:a'))
         self.assertEqual(r.returncode, 1)
-        self.assertIn('FINISHED done=- other=claude', r.stdout)
+        self.assertIn('[FINISHED] done=- other=claude', r.stdout)
 
     def test_report_landing_as_pane_closes_is_not_gone(self):
         report = self.root / 'claude-report.md'
         (self.state / 'block_a.oncapture').write_text(f'{report}\nfinal\nSTATUS: DONE\n')
         r = self.run_watch(*self.agent('claude', 'block:a'))
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertNotIn('GONE', r.stdout)
+        self.assertNotIn('[GONE]', r.stdout)
 
     def test_stale_exit_with_live_child_is_not_exited(self):
         self.pane('block:a', 'working\n')
         self.exited('block:a', 0, child='{"pid": 7}')
         watch = self.start_watch('--stall', '0.1', *self.agent('claude', 'block:a'))
-        watch.expect('STALLED claude')
+        watch.expect('[STALLED] claude')
         self.report('claude', 'STATUS: DONE\n')
         out = watch.finish()
         self.assertEqual(watch.proc.returncode, 0)
-        self.assertNotIn('EXITED', out)
+        self.assertNotIn('[EXITED]', out)
 
     def test_bad_arguments_exit_two(self):
         not_git = self.root / 'not-git'

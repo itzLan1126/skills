@@ -39,7 +39,7 @@ Adding specific files does not exclude content that was already staged, so act o
 
 Do not stage secrets such as `.env` files, credential files, or private keys; ask the user before staging a suspicious file.
 
-Stage whole files with `git add -- <specific-files>`. To stage part of a tracked file, list its unstaged hunks, then stage the chosen hunk IDs:
+Stage whole files with `git add -- <specific-files>`. To stage part of a tracked file, list its unstaged hunks, then stage the chosen hunk IDs (each hunk follows a `[HUNK] <id>` line):
 
 ```bash
 python3 <skill-dir>/scripts/git_commit.py hunks <path>
@@ -105,7 +105,7 @@ Use issue references, migration instructions, and reverted commit hashes only wh
 
    | Exit  | Meaning                                                                                                          |
    | ----- | ---------------------------------------------------------------------------------------------------------------- |
-   | `0`   | Commit created and verified; prints `<short-hash> <subject>`.                                                    |
+   | `0`   | Commit created and verified; prints `[DONE] committed <short-hash> <subject>`.                                   |
    | `3`   | Commit created and printed, but a hook changed its content. Count it as created; stop and report the difference. |
    | `4`   | No commit created; a merge, cherry-pick, revert, or conflict is in progress. Stop and report.                    |
    | Other | No commit created: lint, staging, arguments, or `git commit` failed.                                             |
@@ -118,6 +118,6 @@ Do not bypass hooks or change signing or identity settings to force a commit. Do
 
 ## Output
 
-After execution, list the `<short-hash> <subject>` line printed for each commit, in order. State any unresolved blocker and the remaining in-scope changes with why they were left uncommitted. Distinguish partial completion from success. Mention out-of-scope changes only when useful; do not claim the working tree is clean unless verified.
+After execution, list the `<short-hash> <subject>` printed for each commit, in order. State any unresolved blocker and the remaining in-scope changes with why they were left uncommitted. Distinguish partial completion from success. Mention out-of-scope changes only when useful; do not claim the working tree is clean unless verified.
 
 For drafting or review, return the requested message, analysis, or per-commit plan. Check a drafted message by piping it to `python3 <skill-dir>/scripts/git_commit.py lint` (same `--max-header` option) unless the repository defines its own message rules. Include file or hunk guidance when useful, and runnable commands only when requested. Do not claim that proposed commits were created.

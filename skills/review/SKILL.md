@@ -13,7 +13,7 @@ The user reviews; you navigate. You supply facts, order, and pointers; the user 
 python3 <skill-dir>/scripts/review_map.py [<target>] [--expect <patch hash>] [--extract <ids> | --check-coverage <ids>]
 ```
 
-Place `<target>` before options. `<ids>` is one comma-separated argument (for example `--extract H1,H2,U1`). Pass `--expect <patch hash>` (the 12-hex value after `patch` on the map's first line) on every `--extract` and `--check-coverage` call. The script emits stable IDs: `H` (diff hunk), `U` (untracked text file), `G` (generated file, skim), `B` (binary file), and `E` (non-hunk change: pure rename, mode change, or empty file).
+Place `<target>` before options. `<ids>` is one comma-separated argument (for example `--extract H1,H2,U1`). Pass `--expect <patch hash>` (the 12-hex value after `patch` on the map's first `[SUMMARY]` line) on every `--extract` and `--check-coverage` call. The script emits stable IDs: `H` (diff hunk), `U` (untracked text file), `G` (generated file, skim), `B` (binary file), and `E` (non-hunk change: pure rename, mode change, or empty file).
 
 ## 1. Pin the target
 
@@ -28,9 +28,9 @@ Run `python3 <skill-dir>/scripts/review_map.py [<target>]`.
 
 | Exit | Meaning                                                                                                                                                                                                                                   |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Map produced (pinned SHA, `patch` hash, per-file hashes, IDs, risk tags), or `--check-coverage` printed `coverage: complete`.                                                                                                             |
-| `1`  | Empty diff (in Step 1, tell the user there are no reviewable changes and stop), or `--check-coverage` printed `missing`, `duplicate`, or `unknown`.                                                                                        |
-| `2`  | Map changed (`map changed: expected <hash>, now <current>; rerun the map` on stderr, empty stdout — rerun the map and migrate the ledger), or bad arguments, invalid ref, unresolved merge conflict, or not a git repository (relay stderr and stop).                |
+| `0`  | Map produced (pinned SHA, `patch` hash, per-file hashes, IDs, risk tags), or `--check-coverage` printed `[PASS] coverage: complete`.                                                                                                             |
+| `1`  | Empty diff (in Step 1, tell the user there are no reviewable changes and stop), or `--check-coverage` printed `[FAIL]` lines (`missing`, `duplicate`, or `unknown`).                                                                                        |
+| `2`  | Map changed (`[ERROR] map changed: expected <hash>, now <current>; rerun the map` on stderr, empty stdout — rerun the map and migrate the ledger), or bad arguments, invalid ref, unresolved merge conflict, or not a git repository (relay stderr and stop).                |
 
 **Drift:** Any edit to the target can renumber IDs. On a `map changed` exit `2` or after any code edit, rerun `review_map.py [<target>]` and **migrate the ledger** by `(file path, file hash)`: for each file whose hash is unchanged, map its units to the new IDs by position within that file and keep their status; for each file whose hash changed, mark its reviewed units `stale` and inform the user.
 
@@ -48,7 +48,7 @@ Fit this on one screen:
 6. **Agenda**: ordered **units** (semantic change groups of ~1 screen / ≤ ~50 diff lines; split larger ones), each listing its IDs. Order: anchor change first (definitions before consumers, core before fallout); a trunk or risk-tagged unit that needs no earlier unit moves forward; tests sit right after the code they cover; generated files last. Over budget (> 400 reviewable lines): split all units into rounds of ≤ 400 reviewable lines (any single ID exceeding 400 lines forms its own round for user confirmation first) and let the user pick this round; the remaining rounds are deferred.
 7. Offer a module explainer (3–6 steps with `path:line`) when the user is new to this area.
 
-Run `python3 <skill-dir>/scripts/review_map.py [<target>] --expect <patch hash> --check-coverage <all IDs>` with the combined IDs of every round. Exit `1` prints non-empty `missing`, `duplicate`, or `unknown` lines — fix the agenda until it prints `coverage: complete` (exit `0`).
+Run `python3 <skill-dir>/scripts/review_map.py [<target>] --expect <patch hash> --check-coverage <all IDs>` with the combined IDs of every round. Exit `1` prints a `[FAIL]` line for each non-empty `missing`, `duplicate`, or `unknown` list — fix the agenda until it prints `[PASS] coverage: complete` (exit `0`).
 
 **Done when:** `--check-coverage` exits `0` and the user confirms direction and agenda (they may merge, split, reorder, or drop units; record dropped units as `skipped` and include their IDs in `--check-coverage`).
 

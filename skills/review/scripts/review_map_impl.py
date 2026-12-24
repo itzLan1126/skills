@@ -3,7 +3,7 @@ import os
 import re
 import sys
 
-from fastcli import arg, build_parser, new_hash, parse_args, run_all
+from fastcli import arg, build_parser, fail, new_hash, parse_args, report, run_all
 
 GIT = ['git', '-c', 'core.quotepath=false', '-c', 'diff.autoRefreshIndex=false']  # never write the index
 # --submodule=short: a user's diff.submodule=log|diff would replace the gitlink patch with a summary.
@@ -24,11 +24,6 @@ KEYWORDS = [('migration', ('migration', 'migrate')),  # ponytail: substring matc
             ('money', ('billing', 'payment', 'invoice', 'checkout'))]
 DEPS = ['package.json', 'requirements*.txt', 'pyproject.toml', 'Package.swift', 'Podfile', 'build.gradle*',
         'pom.xml', 'go.mod', 'Cargo.toml']
-
-
-def fail(message):
-    print(f'error: {message}', file=sys.stderr)
-    sys.exit(2)
 
 
 def output(command, result, ok=(0,)):
@@ -218,11 +213,11 @@ def print_map(files, description):
     review = [f for f in files if f.cat != 'generated']
     skim = [f for f in files if f.cat == 'generated']
     adds, dels = sum(f.adds for f in review), sum(f.dels for f in review)
-    print(f'target: {description} · patch {global_hash(files)}')
-    print(f'reviewable: {adds + dels} lines (+{adds} −{dels}) in {plural(len(review))}'
-          f' · skim: {plural(len(skim))} ({sum(f.adds + f.dels for f in skim)} lines)')
+    report('SUMMARY', f'target: {description} · patch {global_hash(files)}')
+    report('SUMMARY', f'reviewable: {adds + dels} lines (+{adds} −{dels}) in {plural(len(review))}'
+           f' · skim: {plural(len(skim))} ({sum(f.adds + f.dels for f in skim)} lines)')
     if adds + dels > BUDGET:
-        print(f'over budget: {adds + dels} reviewable lines > {BUDGET} — split into rounds')
+        report('WARN', f'over budget: {adds + dels} reviewable lines > {BUDGET} — split into rounds')
     width = max(len(f.display) for f in files)
     cwidth = max(len(counts(f)) for f in files)
     for f in files:
@@ -261,12 +256,15 @@ def extract(files, ids):
 def check_coverage(files, ids):
     known = [unit_id for f in files for unit_id, _, _ in f.units]
     given = set(ids)
-    report = [('missing', [i for i in known if i not in given]),
-              ('duplicate', list(dict.fromkeys(i for i in ids if ids.count(i) > 1))),
-              ('unknown', list(dict.fromkeys(i for i in ids if i not in known)))]
-    lines = [f'{name}: {",".join(items)}' for name, items in report if items]
-    print('\n'.join(lines) if lines else 'coverage: complete')
-    return 1 if lines else 0
+    problems = [('missing', [i for i in known if i not in given]),
+                ('duplicate', list(dict.fromkeys(i for i in ids if ids.count(i) > 1))),
+                ('unknown', list(dict.fromkeys(i for i in ids if i not in known)))]
+    problems = [f'{name}: {",".join(items)}' for name, items in problems if items]
+    for problem in problems:
+        report('FAIL', problem)
+    if not problems:
+        report('PASS', 'coverage: complete')
+    return 1 if problems else 0
 
 
 SPEC = [
@@ -286,13 +284,12 @@ def main():
 
     files, description = read_changes(args.target, args.staged)
     if not files:
-        print(f'empty diff: {description}', file=sys.stderr)
+        report('NOTE', f'empty diff: {description}', sys.stderr)
         return 1
     assign_ids(files)
     current = global_hash(files)
     if args.expect is not None and args.expect != current:
-        print(f'map changed: expected {args.expect}, now {current}; rerun the map', file=sys.stderr)
-        return 2
+        fail(f'map changed: expected {args.expect}, now {current}; rerun the map')
     if args.extract is not None:
         extract(files, parse_ids(args.extract))
         return 0

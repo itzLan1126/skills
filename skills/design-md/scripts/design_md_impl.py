@@ -3,7 +3,7 @@ import os
 import re
 import sys
 
-from fastcli import arg, parse_args
+from fastcli import arg, fail, one_line, parse_args, report
 
 MAX_REF_DEPTH = 10
 BROKEN = object()  # value of a token whose {reference} is broken or cyclic
@@ -11,20 +11,6 @@ GROUP = object()  # value of a component property that references a composite to
 # Patterns stay strings until used: re caches what it compiles, and most runs need only a few of them.
 REF = r'\{([^{}\s]+)\}'
 FENCE = r' {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)'  # group 2: first word of the info string
-
-
-def fail(message):
-    print(f'error: {one_line(message)}', file=sys.stderr)
-    sys.exit(2)
-
-
-def one_line(value):
-    """Fold line breaks and tabs (with the spaces around them) into one space; ordinary spaces stay, so
-    file names such as `A  B.css` remain exact while every output line keeps its [TAG] prefix."""
-    value = str(value)
-    if value.isprintable():  # no line breaks or tabs to fold
-        return value.strip()
-    return re.sub(r' *[\r\n\t\f\v][\s]*', ' ', value).strip()
 
 
 # ---------- DESIGN.md parsing ----------
@@ -151,8 +137,7 @@ def load_design(path):
     # Checked even when quick_yaml() would do, so a missing dependency does not depend on what the file contains.
     if not any(hasattr(finder, 'find_spec') and finder.find_spec('yaml', None) for finder in sys.meta_path):
         entry = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'design_md.py')
-        print(f"requires PyYAML: run with 'uv run --script {entry}'", file=sys.stderr)
-        sys.exit(2)
+        fail(f"requires PyYAML: run with 'uv run --script {entry}'")
     try:
         with open(path, encoding='utf-8') as file:
             text = file.read()
@@ -789,9 +774,8 @@ def inventory(args):
                 continue
             if display.lstrip('-') not in keys:  # an empty scale reports every value: the spec has a gap
                 off_scale += 1
-                print(one_line(f'[OFF-SCALE] {category} {display} ({entry["count"]}) '
-                               f'{", ".join(entry["locations"])}'))
-    print(f'[SUMMARY] {off_scale} off-scale')
+                report('OFF-SCALE', f'{category} {display} ({entry["count"]}) {", ".join(entry["locations"])}')
+    report('SUMMARY', f'{off_scale} off-scale')
     return 1 if off_scale else 0
 
 

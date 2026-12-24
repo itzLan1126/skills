@@ -7,7 +7,7 @@ import re
 import stat
 import sys
 
-from fastcli import arg, new_hash, parse_args, run_all
+from fastcli import arg, fail, new_hash, parse_args, report, run_all
 
 NAME = r'[a-z0-9]+(-[a-z0-9]+)*'
 MAX_NAME = 64
@@ -26,11 +26,6 @@ def search_dirs():
 
 def default_lock():
     return os.path.expanduser('~/.agents/.skill-lock.json')
-
-
-def fail(message, code=2):
-    print(f'error: {message}', file=sys.stderr)
-    sys.exit(code)
 
 
 def emit(obj, code=0):
@@ -232,7 +227,7 @@ def cmd_locate(args):
             reasons.append(f"the install lock already records {name!r} (source: {entry.get('source')})")
         if reasons:
             for reason in reasons:
-                print(f'error: {reason}', file=sys.stderr)
+                report('ERROR', reason, sys.stderr)
             emit({'name': name, 'available': False, 'reasons': reasons, 'copies': copies}, 1)
         candidates = [{'path': d, 'exists': os.path.isdir(d)} for d in map(os.path.expanduser, dirs)]
         emit({'name': name, 'available': True, 'candidates': candidates,
@@ -242,8 +237,8 @@ def cmd_locate(args):
     found = resolve(name, lock, dirs)
     origin, path, copies, entry = found['origin'], found['path'], found['copies'], found['entry']
     if origin not in ('local', 'unrecorded'):
-        print(f"error: {name} was installed from {entry.get('source')} ({origin}); refining remote skills is not "
-              'supported', file=sys.stderr)
+        report('ERROR', f"{name} was installed from {entry.get('source')} ({origin}); refining remote skills is not "
+               'supported', sys.stderr)
         emit({'name': name, 'owned': False, 'origin': origin, 'source': entry.get('source')}, 1)
     hashes = [skill_hash(c) for c in copies]
     ref_hash = hashes[0]  # `path` is the first copy whenever there is one
@@ -256,7 +251,7 @@ def cmd_locate(args):
            'window_start': entry.get('updatedAt') if origin == 'local' else (mtime_iso(path) if path else None),
            'run_dir': make_run_dir(name, lock, dirs)}
     if origin == 'unrecorded':
-        print(f'note: {name} has no install record; treating it as the user\'s own skill', file=sys.stderr)
+        report('NOTE', f'{name} has no install record; treating it as the user\'s own skill', sys.stderr)
     emit(out)
 
 
@@ -495,7 +490,7 @@ def cmd_workspace(args):
     set_writable(base, False)
     write_text(f'{run}/workspace.json', json.dumps(ws, indent=2) + '\n')
     for warning in warnings:
-        print(f'warning: {warning}', file=sys.stderr)
+        report('WARN', warning, sys.stderr)
     emit({**ws, 'warnings': warnings})
 
 
@@ -610,7 +605,7 @@ def cmd_apply(args):
     if in_git(target):
         out['note'] = f'{target} is in a git repository; the changes are not committed.'
     if post != state['post_expected']:
-        print('error: the written files differ from the verified draft; inspect them or run restore', file=sys.stderr)
+        report('ERROR', 'the written files differ from the verified draft; inspect them or run restore', sys.stderr)
         emit(out, 1)
     emit(out)
 

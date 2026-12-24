@@ -2,7 +2,7 @@
 import re
 import sys
 
-from fastcli import arg, new_hash, parse_args, run_all
+from fastcli import arg, fail, new_hash, parse_args, report, run_all
 
 TYPES = ('feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'build', 'ci', 'chore', 'revert')
 HEADER = r'(?P<type>[^(!:\s]+)(?:\((?P<scope>[^()\s][^()]*)\))?(?P<bang>!)?: (?P<subject>.*)'
@@ -16,7 +16,7 @@ def output(command, result):
     non-UTF-8 hunks can be applied."""
     code, out, err = result
     if code:
-        sys.exit(f'error: git {command} failed: {err.decode("utf-8", "replace").strip()}')
+        fail(f'git {command} failed: {err.decode("utf-8", "replace").strip()}', 1)
     return out.decode('utf-8', 'surrogateescape')
 
 
@@ -54,14 +54,17 @@ def lint_errors(text, max_header):
 def read_message(path):
     if path == '-':
         return sys.stdin.read()
-    with open(path, encoding='utf-8') as file:
-        return file.read()
+    try:
+        with open(path, encoding='utf-8') as file:
+            return file.read()
+    except (OSError, UnicodeDecodeError) as error:
+        fail(f'cannot read {path}: {error}', 1)
 
 
 def report_lint(text, max_header):
     errors = lint_errors(text, max_header)
     for error in errors:
-        print(f'lint: {error}', file=sys.stderr)
+        report('FAIL', error, sys.stderr)
     return 1 if errors else 0
 
 
@@ -73,13 +76,13 @@ def file_hunks(path):
     diff = git('diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '--', path)
     if not diff:
         if run_all(['git', 'ls-files', '--error-unmatch', '--', path])[0][0]:
-            sys.exit(f'error: {path} is untracked; stage the whole file with git add')
-        sys.exit(f'error: no unstaged changes in {path}')
+            fail(f'{path} is untracked; stage the whole file with git add', 1)
+        fail(f'no unstaged changes in {path}', 1)
     if diff.count('\ndiff --git ') or not diff.startswith('diff --git '):
-        sys.exit(f'error: {path} must name exactly one file')
+        fail(f'{path} must name exactly one file', 1)
     parts = re.split(r'^(?=@@ )', diff, flags=re.MULTILINE)
     if len(parts) < 2:
-        sys.exit(f'error: {path} has no text hunks; stage it with git add')
+        fail(f'{path} has no text hunks; stage it with git add', 1)
     return parts[0], parts[1:]
 
 
@@ -93,7 +96,7 @@ def cmd_hunks(args):
     _, hunks = file_hunks(args.path)
     sys.stdout.reconfigure(encoding='utf-8', errors='surrogateescape')
     for hunk in hunks:
-        print(f'[{hunk_id(hunk)}]')
+        report('HUNK', hunk_id(hunk))
         print(hunk, end='' if hunk.endswith('\n') else '\n')
     return 0
 
@@ -104,10 +107,10 @@ def cmd_stage(args):
     picks = set(args.hunks.split(','))
     for pick in picks:
         if ids.count(pick) != 1:
-            sys.exit(f'error: hunk {pick!r} is unknown or ambiguous; re-run hunks for current IDs')
+            fail(f'hunk {pick!r} is unknown or ambiguous; re-run hunks for current IDs', 1)
     chosen = [hunk for hunk, id_ in zip(hunks, ids) if id_ in picks]
     git('apply', '--cached', input=(header + ''.join(chosen)).encode('utf-8', 'surrogateescape'))
-    print(f'staged {len(chosen)} of {len(hunks)} hunks in {args.path}')
+    report('DONE', f'staged {len(chosen)} of {len(hunks)} hunks in {args.path}')
     return 0
 
 
@@ -127,22 +130,18 @@ def cmd_commit(args):
     *refs, head_tree = output('cat-file', refs).splitlines()
     operation = operation_in_progress(refs, tree)
     if operation:
-        print(f'error: {operation} found; a merge, cherry-pick, revert, or conflict is in progress',
-              file=sys.stderr)
-        return 4
+        fail(f'{operation} found; a merge, cherry-pick, revert, or conflict is in progress', 4)
     if not args.skip_lint and report_lint(text, args.max_header):
         return 1
     tree = output('write-tree', tree).strip()
     if tree == head_tree or (head_tree.endswith(' missing') and tree in EMPTY_TREES):
-        sys.exit('error: nothing staged')
+        fail('nothing staged', 1)
     if run_all(['git', 'commit', '-q', '-F', '-'], input=text.encode(), capture=False)[0][0]:
-        sys.exit('error: git commit failed; inspect the hook output and repository state')
+        fail('git commit failed; inspect the hook output and repository state', 1)
     committed, _, summary = git('log', '-1', '--no-show-signature', '--format=%T%n%h %s').partition('\n')
-    print(summary, end='')
+    report('DONE', f'committed {summary}')
     if committed != tree:
-        print('error: commit created, but its content differs from the staged content; a hook changed files',
-              file=sys.stderr)
-        return 3
+        fail('commit created, but its content differs from the staged content; a hook changed files', 3)
     return 0
 
 

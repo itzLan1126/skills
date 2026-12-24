@@ -6,6 +6,7 @@ import hashlib
 import io
 import itertools
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,20 @@ class EntryPointTest(unittest.TestCase):
                                                 text=True)
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertIn(f'usage: {path.name}', result.stdout)
+
+    def test_bad_arguments_give_tagged_lines(self):
+        for path in [*ENTRIES, SKILLS / 'clean-pr' / 'scripts' / 'clean-pr.sh']:
+            with self.subTest(script=path.name):
+                launcher = 'bash' if path.suffix == '.sh' else sys.executable
+                result = subprocess.run([launcher, str(path), '--no-such-option'], capture_output=True, text=True)
+                self.assertEqual((result.returncode, result.stdout), (2, ''), result.stderr)
+                self.assertRegex(result.stderr, rf'\A\[ERROR\] \S.*\n\[USAGE\] {re.escape(path.name)} .*\n\Z')
+
+    def test_report_keeps_a_status_on_one_line(self):
+        for message in ('fatal: one\n\thint: two\r\n', 'fatal: one hint: two'):
+            with self.subTest(message=message), contextlib.redirect_stdout(io.StringIO()) as out:
+                fastcli.report('NOTE', message)
+                self.assertEqual(out.getvalue(), '[NOTE] fatal: one hint: two\n')
 
     def test_closed_stdout_is_an_error_not_silence(self):
         script = SKILLS / 'evolve-skills' / 'scripts' / 'sessions.py'

@@ -5,19 +5,19 @@ Usage:
            [--stall SECONDS] [--interval SECONDS]
 
 Events (stdout, one per line):
-  REPORT <name>: <status line>      report file's last non-empty line starts with "STATUS:"; only "STATUS: DONE" is success
-  ATTENTION <name>: <line>          the agent reports a blocked status (OSC 7501), or the pane may show a
+  [REPORT] <name>: <status line>    report file's last non-empty line starts with "STATUS:"; only "STATUS: DONE" is success
+  [ATTENTION] <name>: <line>        the agent reports a blocked status (OSC 7501), or the pane may show a
                                     trust/permission/login/update prompt (capture to confirm)
-  STALLED <name>: pane unchanged for <n>s (no report yet)
-  EXITED <name>: exit <code>        agent process ended before its report had a STATUS line
-  GONE <name>: <rex error>          pane can no longer be captured
-  OUT-OF-SCOPE <path>               changed file in --repo matching no --allow glob (fnmatch; * crosses /);
-                                    a move reports both paths; a path containing a newline is printed quoted;
+  [STALLED] <name>: pane unchanged for <n>s (no report yet)
+  [EXITED] <name>: exit <code>      agent process ended before its report had a STATUS line
+  [GONE] <name>: <rex error>        pane can no longer be captured
+  [OUT-OF-SCOPE] <path>             changed file in --repo matching no --allow glob (fnmatch; * crosses /);
+                                    a move reports both paths; a path with line breaks, tabs, or outer spaces is quoted;
                                     with --read-only, paths already changed at launch are flagged only if their
                                     content, executable bit, or symlink target changes again
-  BRANCH <expected> -> <current>    --repo is no longer on --branch
-  HEAD <launch> -> <current>        with --read-only, HEAD moved (a commit, reset, or checkout) since launch
-  FINISHED done=<names> other=<names>
+  [BRANCH] <expected> -> <current>  --repo is no longer on --branch
+  [HEAD] <launch> -> <current>      with --read-only, HEAD moved (a commit, reset, or checkout) since launch
+  [FINISHED] done=<names> other=<names>
 
 Exit: 0 every report says STATUS: DONE; 1 some agent is BLOCKED, EXITED or GONE;
       2 bad arguments (missing --repo for --branch/--allow/--read-only, --repo not a git repository, non-positive times,
@@ -29,7 +29,7 @@ import stat
 import sys
 import time
 
-from fastcli import arg, build_parser, new_hash, parse_args, run_all
+from fastcli import arg, build_parser, fail, new_hash, one_line, parse_args, report, run_all
 
 PROMPT = (r'do you trust|trust this folder\?|requesting permission|do you want to|would you like to|press enter to confirm'
           r'|update available|not signed in|not eligible|hooks are new or changed|\(y/n\)')
@@ -86,7 +86,7 @@ class Agent:
         line = status_line(self.report)
         if line:
             self.succeeded = line == 'STATUS: DONE'
-            print(f'REPORT {self.name}: {line}')
+            report('REPORT', f'{self.name}: {line}')
         return bool(line)
 
     def update(self, stall, capture, status, process):
@@ -95,24 +95,25 @@ class Agent:
         if code:
             if not status_line(self.report):
                 self.succeeded = False
-                print(f'GONE {self.name}: {(err or out).decode("utf-8", "replace").strip() or f"rex exit {code}"}')
+                reason = (err or out).decode('utf-8', 'replace').strip() or f'rex exit {code}'
+                report('GONE', f'{self.name}: {reason}')
             return
         screen = out.decode('utf-8', 'replace')
         hits = [row.strip() for row in screen.splitlines()[-TAIL:] if re.search(PROMPT, row, re.I)]
         prompt = blocked(rex_json(status)) or (hits[-1] if hits else None)
         if prompt and prompt != self.prompt:
-            print(f'ATTENTION {self.name}: {prompt}')
+            report('ATTENTION', f'{self.name}: {prompt}')
         self.prompt = prompt
         now = time.monotonic()
         if screen != self.screen:
             self.screen, self.since, self.stalled = screen, now, False
         elif not self.stalled and now - self.since >= stall:
             self.stalled = True
-            print(f'STALLED {self.name}: pane unchanged for {int(now - self.since)}s')
+            report('STALLED', f'{self.name}: pane unchanged for {int(now - self.since)}s')
         code = exit_code(rex_json(process))
         if code is not None and not status_line(self.report):  # else the report landed as the process exited
             self.succeeded = False
-            print(f'EXITED {self.name}: exit {code}')
+            report('EXITED', f'{self.name}: exit {code}')
 
 
 def fingerprint(repo, path):
@@ -150,18 +151,18 @@ class Repo:
         if code and self.baseline is None:
             usage_error(f'--repo {self.path} is not a git repository')
         if code:
-            raise RuntimeError(f'git status failed: {err.decode("utf-8", "replace").strip()}')
+            fail(f'git status failed: {err.decode("utf-8", "replace").strip()}', 1)
         branch, head, changed = parse_status(out.decode('utf-8', 'surrogateescape'))
         if self.baseline is None:
             self.baseline = {path: fingerprint(self.path, path) for path in changed} if self.read_only else {}
             self.launch_head = head
         if self.branch:
             if branch != self.branch and branch != self.branch_seen:
-                print(f'BRANCH {self.branch} -> {branch or "(detached)"}')
+                report('BRANCH', f'{self.branch} -> {branch or "(detached)"}')
             self.branch_seen = branch
         if self.read_only:
             if head != self.launch_head and head != self.head_seen:
-                print(f'HEAD {self.launch_head[:12]} -> {head[:12]}')
+                report('HEAD', f'{self.launch_head[:12]} -> {head[:12]}')
             self.head_seen = head
         for path in sorted((changed | self.baseline.keys()) - self.flagged):
             if self.allowed(path):
@@ -169,7 +170,7 @@ class Repo:
             if path in self.baseline and fingerprint(self.path, path) == self.baseline[path]:
                 continue
             self.flagged.add(path)
-            print(f'OUT-OF-SCOPE {path!r}' if '\n' in path else f'OUT-OF-SCOPE {path}')
+            report('OUT-OF-SCOPE', path if path == one_line(path) else repr(path))
 
 
 def parse_status(text):
@@ -231,6 +232,6 @@ def main():
         if all(agent.succeeded is not None for agent in agents):
             done = [agent.name for agent in agents if agent.succeeded]
             other = [agent.name for agent in agents if not agent.succeeded]
-            print(f'FINISHED done={",".join(done) or "-"} other={",".join(other) or "-"}')
+            report('FINISHED', f'done={",".join(done) or "-"} other={",".join(other) or "-"}')
             return 1 if other else 0
         time.sleep(args.interval)

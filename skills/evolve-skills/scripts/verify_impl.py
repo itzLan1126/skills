@@ -5,7 +5,7 @@ import os
 import re
 import sys
 
-from fastcli import arg, parse_args
+from fastcli import arg, fail, parse_args, report
 from sessions_impl import contains, has_secret
 from skill_source_impl import draft_hash, load_json as load_record, read_bytes, runs_root, walk, write_atomic, write_text
 
@@ -50,11 +50,6 @@ INLINE_LINK = r'\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)'
 REF_LINK = r'(?m)^\s{0,3}\[[^\]]+\]:\s*(?:<([^>\n]+)>|(\S+))'
 APPROVAL = r'(?i)^(#{1,6})\s+.*(?:approv|审批)'
 REF = r'^[A-Za-z0-9_-]+#\d+$'
-
-
-def fail(message):
-    print(f'error: {message}', file=sys.stderr)
-    sys.exit(2)
 
 
 def load_json(path, default=None):
@@ -364,7 +359,7 @@ def cmd_changes(args):
                                            .isoformat().replace('+00:00', 'Z')}, indent=2) + '\n')
     print(json.dumps(out, ensure_ascii=False, indent=2))
     for error in errors:
-        print(f'error: {error}', file=sys.stderr)
+        report('ERROR', error, sys.stderr)
     return 1 if errors else 0
 
 
@@ -487,9 +482,8 @@ def cmd_unblind(args):
                         'regressed': any(e['old'] and not e['new'] for e in expects), 'expect': expects})
     if problems:
         for problem in problems:
-            print(f'error: {problem}', file=sys.stderr)
-        print('error: grades.json is invalid; re-run the grader. No result was written.', file=sys.stderr)
-        return 2
+            report('ERROR', problem, sys.stderr)
+        fail('grades.json is invalid; re-run the grader. No result was written.')
     out = {'cases': results, 'regressed': [r['case_id'] for r in results if r['regressed']]}
     write_text(f'{t1}/t1-result.json', json.dumps(out, ensure_ascii=False, indent=2) + '\n')
     print(json.dumps(out, ensure_ascii=False, indent=2))

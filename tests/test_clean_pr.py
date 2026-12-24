@@ -54,8 +54,8 @@ class CleanPrTest(unittest.TestCase):
     def test_merged_cleans_up(self):
         result = self.run_script('MERGED')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('remote branch: deleted', result.stdout)
-        self.assertIn(f'local branch: deleted (was {self.head[:7]}', result.stdout)
+        self.assertIn('[DONE] remote branch: deleted', result.stdout)
+        self.assertIn(f'[DONE] local branch: deleted (was {self.head[:7]}', result.stdout)
         self.assertEqual(self.git('branch', '--show-current').strip(), 'main')
         self.assertNotIn('feat', self.git('branch'))
         self.assertNotIn('feat', self.git('branch', cwd=self.origin))
@@ -95,7 +95,7 @@ class CleanPrTest(unittest.TestCase):
         self.git('commit', '-q', '--allow-empty', '-m', 'local only', cwd=wt)
         result = self.run_script('MERGED', branch='main', cross='true')
         self.assertEqual(result.returncode, 1)
-        self.assertIn('stop: main is checked out in worktree', result.stderr)
+        self.assertIn('[ERROR] main is checked out in worktree', result.stderr)
         self.assertTrue(wt.exists())
         self.assertIn('local only', self.git('log', '-1', '--format=%s', 'main'))
 
@@ -105,7 +105,7 @@ class CleanPrTest(unittest.TestCase):
         self.git('switch', '-q', 'main', cwd=wt)
         result = self.run_script('MERGED')
         self.assertEqual(result.returncode, 1)
-        self.assertIn('stop: main is checked out in worktree', result.stderr)
+        self.assertIn('[ERROR] main is checked out in worktree', result.stderr)
         self.assertEqual(self.git('branch', '--show-current').strip(), 'feat')
         self.assertIn('feat', self.git('branch', cwd=self.origin))
 
@@ -136,7 +136,7 @@ class CleanPrTest(unittest.TestCase):
         wt = self.add_worktree()
         result = self.run_script('MERGED')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('worktree: removed', result.stdout)
+        self.assertIn('[DONE] worktree: removed', result.stdout)
         self.assertFalse(wt.exists())
         self.assertNotIn('feat', self.git('branch'))
         self.assertNotIn('feat', self.git('branch', cwd=self.origin))
@@ -178,7 +178,7 @@ class CleanPrTest(unittest.TestCase):
         self.git('push', '-q', 'origin', '--delete', 'feat')
         result = self.run_script('MERGED')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('remote branch: already deleted', result.stdout)
+        self.assertIn('[SKIP] remote branch: already deleted', result.stdout)
         self.assertIn('x/feat', self.git('branch', cwd=self.origin))
 
     def test_unreachable_origin_is_not_reported_as_deleted(self):
