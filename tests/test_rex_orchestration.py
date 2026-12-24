@@ -324,6 +324,21 @@ class WatchTest(unittest.TestCase):
         r = self.run_watch('--branch', 'x', *self.agent('claude', 'block:a'))
         self.assertEqual(r.returncode, 2)
 
+    def test_repo_checks_leave_the_index_to_the_agents(self):  # a refresh would take index.lock under their commits
+        self.repo = self.root / 'repo'
+        self.repo.mkdir()
+        self.git('init', '-q', '-b', 'main')
+        (self.repo / 'a.txt').write_text('a\n')
+        self.git('add', '.')
+        self.git('commit', '-q', '-m', 'init')
+        os.utime(self.repo / 'a.txt', (1, 1))  # stale stat data is what makes `git status` rewrite the index
+        index = (self.repo / '.git' / 'index').read_bytes()
+        self.pane('block:a', 'x\n')
+        self.report('claude', 'STATUS: DONE\n')
+        r = self.run_watch('--repo', str(self.repo), '--read-only', *self.agent('claude', 'block:a'))
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual((self.repo / '.git' / 'index').read_bytes(), index)
+
 
 if __name__ == '__main__':
     unittest.main()

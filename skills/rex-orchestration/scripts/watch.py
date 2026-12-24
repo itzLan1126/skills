@@ -128,7 +128,8 @@ def poll(agent, stall):
 
 
 def changed_paths(repo):
-    status = git(repo, 'status', '--porcelain', '-z', '--untracked-files=all', '--no-renames')
+    # Without --no-optional-locks this can hold index.lock and make an agent's git fail.
+    status = git(repo, '--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all', '--no-renames')
     return {entry[3:] for entry in status.split('\0') if entry[3:]}
 
 
