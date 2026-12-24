@@ -282,7 +282,7 @@ def read_rows(path, session):
     if not text.strip():
         session.warnings.append('empty file')
         return rows
-    for line in text.splitlines():
+    for line in text.split('\n'):  # not splitlines(): JSON strings may hold U+2028 and U+0085 unescaped
         if not line.strip():
             continue
         try:
@@ -290,6 +290,8 @@ def read_rows(path, session):
         except json.JSONDecodeError:
             bad += 1
             continue
+        if '\\ud' in line or '\\uD' in line:  # half an emoji (from truncated text) cannot be printed or saved
+            row = json.loads(json.dumps(row, ensure_ascii=False).encode('utf-8', 'replace'))
         if isinstance(row, dict):
             rows.append(row)
         else:
@@ -433,7 +435,7 @@ def antigravity_history():
     path = Path.home() / '.gemini' / 'antigravity-cli' / 'history.jsonl'
     ids, displays = {}, {}
     try:
-        lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
+        lines = path.read_text(encoding='utf-8', errors='replace').split('\n')
     except OSError:
         return ids, displays
     for line in lines:
