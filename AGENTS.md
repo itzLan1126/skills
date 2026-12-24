@@ -16,6 +16,7 @@ This repo contains personal skills in the [Agent Skills](https://agentskills.io/
 - **Intent vs. Execution**: Use AI to interpret intent and context (e.g., identify target PR from conversation). Prefer deterministic tools (scripts, CLIs, tests, linters) for execution and validation.
 - **Fix the Tool First**: When changing a script would reduce agent uncertainty or improve efficiency, change the script instead of adding instructions to `SKILL.md`.
 - **Scripts**: Put deterministic steps in `scripts/`, invoke them with relative paths, and add behavior tests in `tests/`.
+- **Script layout**: `<script>.py` is a thin entry point and `<script>_impl.py` holds the code, because Python caches bytecode only for imported modules. Import slow standard-library modules (`argparse`, `subprocess`, `pathlib`, `hashlib`, `shutil`) only where needed. `fastcli.py` provides argument parsing and parallel commands; keep every copy identical (`tests/test_fastcli.py` checks).
 - **Links**: Keep every relative file path valid (unverified by tests).
 - **Spec**: `tests/test_spec.py` is the source of truth for naming, frontmatter, and length rules. Read it before authoring a skill.
 
