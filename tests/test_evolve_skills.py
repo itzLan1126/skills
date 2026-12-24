@@ -294,7 +294,7 @@ class ClaudeSessionsTest(SessionsBase):
         self.assertTrue(any('empty' in w for w in summary['warnings']), summary)
         result = self.run_script('sessions.py', 'scan', '--since', '2026-01-01', '--source', 'claude')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('warning', result.stderr)
+        self.assertIn('[WARN] ', result.stderr)
         self.assertIn('no user messages', result.stderr)
         ids = [s['sid8'] for s in json.loads(result.stdout)]
         self.assertIn('aaaaaaaa', ids)

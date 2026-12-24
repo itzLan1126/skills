@@ -19,7 +19,7 @@ def parse_args(doc, spec, argv=None):
     """Parse argv by spec: a list of arg(), or {command: (help, [arg(), ...])} for subcommands.
 
     Well-formed command lines take the quick path. Everything else (--help, --opt=value, abbreviations, mistakes)
-    goes to argparse, which is built from the same spec and so owns every message and exit code.
+    goes to argparse, which is built from the same spec and so words every message.
     """
     argv = sys.argv[1:] if argv is None else argv
     args = quick_parse(spec, argv)
@@ -102,8 +102,16 @@ def convert(kw, values):
 
 def build_parser(doc, spec):
     import argparse
+
+    class Parser(argparse.ArgumentParser):  # subcommand parsers get the same class
+        def error(self, message):
+            self.color = False  # Python 3.14 colors the usage text
+            report('ERROR', message, sys.stderr)
+            report('USAGE', self.format_usage().partition('usage: ')[2], sys.stderr)
+            sys.exit(2)
+
     layout = argparse.RawDescriptionHelpFormatter if '\n' in doc else argparse.HelpFormatter
-    parser = argparse.ArgumentParser(description=doc, formatter_class=layout)
+    parser = Parser(description=doc, formatter_class=layout)
 
     def add(target, rows):
         groups = {}
@@ -121,6 +129,26 @@ def build_parser(doc, spec):
     else:
         add(parser, spec)
     return parser
+
+
+def one_line(value):
+    """Fold line breaks and tabs (with the spaces around them) into one space; ordinary spaces stay, so
+    file names such as `A  B.css` remain exact while every output line keeps its [TAG] prefix."""
+    import re
+    value = str(value)
+    if value.isprintable():  # no line breaks or tabs to fold
+        return value.strip()
+    return re.sub(r' *[\r\n\t\f\v][\s]*', ' ', value).strip()
+
+
+def report(tag, message, file=None):
+    """Print one status line, `[TAG] message`, on stdout or `file`. AGENTS.md lists the tags."""
+    print(f'[{tag}] {one_line(message)}', file=file)
+
+
+def fail(message, code=2):
+    report('ERROR', message, sys.stderr)
+    sys.exit(code)
 
 
 def run_all(*commands, input=None, capture=True):
@@ -190,7 +218,7 @@ def run(main):
     except SystemExit as stop:
         code = stop.code
     if not isinstance(code, (int, type(None))):
-        print(code, file=sys.stderr)
+        report('ERROR', code, sys.stderr)
         code = 1
     sys.stdout.flush()
     sys.stderr.flush()

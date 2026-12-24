@@ -115,7 +115,7 @@ class ReviewMapTest(unittest.TestCase):
         self.assertTrue(line.startswith('M   bin.dat'), line)
         self.assertIn('risk: binary', line)
         self.assertEqual(units, ['B1'])
-        self.assertIn('reviewable: 7 lines (+3 −4) in 5 files', out)
+        self.assertIn('[SUMMARY] reviewable: 7 lines (+3 −4) in 5 files', out)
 
     # 2
     def test_untracked_listed_without_touching_index(self):
@@ -140,7 +140,7 @@ class ReviewMapTest(unittest.TestCase):
         self.write('c.py', 'c\n')
         self.assertEqual(self.paths(self.map_ok('--staged')), {'a.py'})
         self.assertEqual(self.paths(self.map_ok()), {'a.py', 'b.py', 'c.py'})
-        self.assertIn('target: index vs HEAD', self.map_ok('--staged'))
+        self.assertIn('[SUMMARY] target: index vs HEAD', self.map_ok('--staged'))
 
     # 4
     def test_range_targets(self):
@@ -175,7 +175,7 @@ class ReviewMapTest(unittest.TestCase):
         self.assertTrue(units[0].startswith('G'), units)
         _, units = self.entry(out, 'logo.png')
         self.assertEqual(units, ['B1'])
-        self.assertIn('reviewable: 2 lines (+1 −1) in 2 files', out)
+        self.assertIn('[SUMMARY] reviewable: 2 lines (+1 −1) in 2 files', out)
         self.assertIn('skim: 2 files', out)
 
     # 6
@@ -196,7 +196,7 @@ class ReviewMapTest(unittest.TestCase):
         self.write('big.py', lines(400))
         self.assertNotIn('over budget', self.map_ok())
         self.write('big.py', lines(401))
-        self.assertIn('over budget: 401 reviewable lines > 400 — split into rounds', self.map_ok())
+        self.assertIn('[WARN] over budget: 401 reviewable lines > 400 — split into rounds', self.map_ok())
 
     # 8
     def test_empty_and_errors(self):
@@ -289,9 +289,9 @@ class ReviewMapTest(unittest.TestCase):
         self.write('a.py', lines(30).replace('line 1\n', 'first\n').replace('line 28\n', 'last\n'))
         self.write('u.py', 'u\n')
         self.assertEqual(self.ids(self.map_ok()), ['H1', 'H2', 'U1'])
-        cases = [('H1,U1', 1, 'missing: H2\n'), ('H1,H2,H2,U1', 1, 'duplicate: H2\n'),
-                 ('H1,H2,U1,X9', 1, 'unknown: X9\n'), ('U1,H2,H1', 0, 'coverage: complete\n'),
-                 ('H1,H1,Z1', 1, 'missing: H2,U1\nduplicate: H1\nunknown: Z1\n')]
+        cases = [('H1,U1', 1, '[FAIL] missing: H2\n'), ('H1,H2,H2,U1', 1, '[FAIL] duplicate: H2\n'),
+                 ('H1,H2,U1,X9', 1, '[FAIL] unknown: X9\n'), ('U1,H2,H1', 0, '[PASS] coverage: complete\n'),
+                 ('H1,H1,Z1', 1, '[FAIL] missing: H2,U1\n[FAIL] duplicate: H1\n[FAIL] unknown: Z1\n')]
         for ids, code, expected in cases:
             with self.subTest(ids=ids):
                 result = self.run_map('--check-coverage', ids)
@@ -332,7 +332,7 @@ class ReviewMapTest(unittest.TestCase):
         self.write('a.py', 'b\n')
         old = re.search(r'patch ([0-9a-f]{12})', self.map_ok())[1]
         self.assertIn('+b', self.map_ok('--extract', 'H1', '--expect', old))
-        self.assertEqual(self.map_ok('--check-coverage', 'H1', '--expect', old), 'coverage: complete\n')
+        self.assertEqual(self.map_ok('--check-coverage', 'H1', '--expect', old), '[PASS] coverage: complete\n')
         self.write('a.py', 'c\n')
         new = re.search(r'patch ([0-9a-f]{12})', self.map_ok())[1]
         for args in (['--extract', 'H1'], ['--check-coverage', 'H1'], []):
@@ -340,7 +340,7 @@ class ReviewMapTest(unittest.TestCase):
                 result = self.run_map(*args, '--expect', old)
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, '')
-                self.assertEqual(result.stderr, f'map changed: expected {old}, now {new}; rerun the map\n')
+                self.assertEqual(result.stderr, f'[ERROR] map changed: expected {old}, now {new}; rerun the map\n')
 
     def test_quoted_paths_pair_with_patches(self):
         weird = 'we"ird\\na\tme.txt'

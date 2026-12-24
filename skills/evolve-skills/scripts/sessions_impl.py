@@ -7,7 +7,7 @@ import os
 import re
 import sys
 
-from fastcli import arg, new_hash, parse_args
+from fastcli import arg, fail, new_hash, parse_args, report
 
 SOURCES = ('claude', 'codex', 'antigravity')
 # Claude Code slash commands that are not skills; /clear and /compact also mark a window boundary.
@@ -65,11 +65,6 @@ PLACEHOLDER = ('$', '<', '[REDACTED', '{{', '...', '***', 'xxx')
 
 # Session logs are read by up to MAX_WORKERS processes, one per WORKER_BYTES (about 25 ms of parsing; a fork takes 1).
 MAX_WORKERS, WORKER_BYTES = 8, 1 << 20
-
-
-def fail(message):
-    print(f'error: {message}', file=sys.stderr)
-    sys.exit(2)
 
 
 def contains(text, needles):
@@ -676,12 +671,12 @@ def collect(source, since, keep, include_automated=False):
             if 'no user messages' in warning:
                 silent.append(path)
             else:
-                print(f'warning: {redact(path)}: {warning}', file=sys.stderr)
+                report('WARN', f'{redact(path)}: {warning}', sys.stderr)
         if record:
             records.append(record)
     if silent:
-        print(f'warning: {len(silent)} session file(s) with no user messages skipped, e.g. {redact(silent[0])}',
-              file=sys.stderr)
+        report('WARN', f'{len(silent)} session file(s) with no user messages skipped, e.g. {redact(silent[0])}',
+               sys.stderr)
     return sorted(records, key=lambda record: record['started_at'] or '')
 
 
@@ -712,8 +707,8 @@ def cmd_list(args):
         older = collect(args.source, floor, keep) if args.since > floor else []
         for rec in older:
             rec['before_window'] = True
-        print(f'note: 0 sessions since {args.since.isoformat()}; {len(older)} in the last 30 days'
-              + (f' (they ran an older version of {args.skill})' if older else ''), file=sys.stderr)
+        report('NOTE', f'0 sessions since {args.since.isoformat()}; {len(older)} in the last 30 days'
+               + (f' (they ran an older version of {args.skill})' if older else ''), sys.stderr)
         return older
     return found
 
@@ -782,7 +777,7 @@ def cmd_digest(args):
         if os.path.islink(target) or os.path.dirname(os.path.realpath(target)) != os.path.realpath(out):
             fail(f'refusing to write {target}: it is a symlink or resolves outside {out}')
     for warning in session.warnings:
-        print(f'warning: {warning}', file=sys.stderr)
+        report('WARN', warning, sys.stderr)
     with open(md, 'w', encoding='utf-8') as file:
         file.write(render(session))
     records = session.signal_records(args.skill)
