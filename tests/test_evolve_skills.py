@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -408,6 +409,46 @@ class AntigravitySessionsTest(SessionsBase):
         auto = next(s for s in result if s['sid8'] == '22222222')
         self.assertTrue(auto['automated'])
         self.assertEqual(len(result), 3)
+
+
+
+class ParallelReadTest(SessionsBase):
+    PROBE = """
+import sys; sys.path.insert(0, sys.argv.pop(1))
+import sessions_impl
+sessions_impl.MAX_WORKERS, sessions_impl.WORKER_BYTES = int(sys.argv.pop(1)), 1
+if sys.argv[1] == 'boom':
+    def work(job):
+        if job == 5:
+            raise ValueError('job 5')
+        return job
+    print(sessions_impl.spread(work, list(range(int(sys.argv[2]))), [1] * int(sys.argv[2])))
+else:
+    sessions_impl.main()
+"""
+
+    def probe(self, workers, *args):
+        result = subprocess.run([sys.executable, '-c', self.PROBE, str(SCRIPTS), str(workers), *args], text=True,
+                                capture_output=True, cwd=self.work, env=self.env, timeout=60)
+        return result.returncode, result.stdout, result.stderr
+
+    def test_same_output_as_one_process(self):
+        self.write_claude('ffff0001', ['odd text \u2028 中文', 'x' * 200_000])
+        self.write_claude('ffff0002', [])
+        self.write_claude('ffff0003', ['bad']).write_text('{broken\n')
+        for args in (['scan', '--since', '2020-01-01', '--include-automated'], ['scan', '--since', '2020-01-01', '--project', 'proj'],
+                     ['list', '--skill', 'demo', '--since', '2020-01-01'], ['list', '--without-skill', 'demo', '--since', '3d']):
+            with self.subTest(args=args):
+                one = self.probe(1, *args)
+                self.assertEqual(one[0], 0, one[2])
+                self.assertEqual(self.probe(8, *args), one)
+
+    def test_worker_failure_is_reported(self):
+        self.assertEqual(self.probe(3, 'boom', '5')[:2], (0, '[0, 1, 2, 3, 4]\n'))
+        code, out, err = self.probe(3, 'boom', '6')
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('job 5', err)
+        self.assertIn('worker process stopped', err)
 
 
 class SkillSourceBase(Sandbox):
@@ -1403,6 +1444,16 @@ class TriggerTest(VerifyBase):
                                  '--queries', self.queries, env={'PATH': str(empty)})
         self.assertEqual(result.returncode, 2)
         self.assertIn('claude', result.stderr)
+
+    def test_runs_overlap_without_sharing_a_project(self):
+        self.queries.write_text(json.dumps([{'query': f'q{n}', 'should_trigger': True} for n in range(6)]))
+        start = time.monotonic()
+        res = self.trigger('hang', '--timeout', '1')  # 12 runs of 1 s each
+        self.assertLess(time.monotonic() - start, 9)
+        self.assertEqual([(r['query'], r['runs'], r['errors']) for r in res], [(f'q{n}', 2, 0) for n in range(6)])
+        self.assertEqual(list((self.run / 'trigger').rglob('*.md')), [])
+        res = self.trigger('hit')  # the fake reports the first command it sees, so a shared project would miss
+        self.assertEqual([r['hits'] for r in res], [2] * 6)
 
 
 if __name__ == '__main__':
