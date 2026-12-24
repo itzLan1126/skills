@@ -195,10 +195,13 @@ def make_run_dir(name, lock, dirs):
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     run, n = root / f'{name}-{stamp}', 1
-    while run.exists():
-        n += 1
-        run = root / f'{name}-{stamp}-{n}'
-    run.mkdir(mode=0o700)
+    while True:
+        try:
+            run.mkdir(mode=0o700)
+            break
+        except FileExistsError:  # also when another locate took the name just now
+            n += 1
+            run = root / f'{name}-{stamp}-{n}'
     run.chmod(0o700)
     # workspace re-checks ownership against the same lock and directories.
     (run / 'locate.json').write_text(json.dumps({'name': name, 'lock': str(lock), 'dirs': [str(d) for d in dirs]},

@@ -13,7 +13,8 @@ if [[ "$(git rev-parse --absolute-git-dir)" != "$(git rev-parse --path-format=ab
   exit 1
 fi
 
-if [[ -n "$(git status --porcelain)" ]]; then
+dirty=$(git status --porcelain) || dirty="git status failed"
+if [[ -n "$dirty" ]]; then
   echo "stop: working tree has uncommitted or untracked changes; commit or stash them first" >&2
   exit 1
 fi
@@ -56,13 +57,20 @@ if [[ "$cross" == "true" ]]; then
   echo "remote branch: skipped (fork)"
 elif [[ "$branch" == "$default" ]]; then
   echo "remote branch: skipped (default branch)"
-elif ! git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-  echo "remote branch: already deleted"
-elif [[ "$(gh api "repos/{owner}/{repo}/branches/$branch" --jq .protected)" == "true" ]]; then
-  echo "remote branch: skipped (protected)"
 else
-  git push --quiet origin --delete "$branch"
-  echo "remote branch: deleted"
+  code=0
+  git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null || code=$?
+  if (( code == 2 )); then
+    echo "remote branch: already deleted"
+  elif (( code )); then
+    echo "stop: cannot reach origin (see above); nothing was deleted on the remote" >&2
+    exit 1
+  elif [[ "$(gh api "repos/{owner}/{repo}/branches/$branch" --jq .protected)" == "true" ]]; then
+    echo "remote branch: skipped (protected)"
+  else
+    git push --quiet origin --delete "$branch"
+    echo "remote branch: deleted"
+  fi
 fi
 
 git switch --quiet "$default"

@@ -328,6 +328,24 @@ class ClaudeSessionsTest(SessionsBase):
         summary, _, _ = self.digest(path)
         self.assertEqual(summary['skills'], ['reader'])
 
+    def test_half_an_emoji_does_not_stop_the_scan(self):  # a log truncated inside a surrogate pair
+        path = self.write_claude('eeee0002', ['HALF', 'PAIR'])
+        text = path.read_text(encoding='utf-8').replace('HALF', 'cut \\ud83d here').replace('PAIR', 'ok \\ud83d\\ude00')
+        path.write_text(text, encoding='utf-8')
+        found = {s['sid8']: s for s in self.ok('sessions.py', 'scan', '--since', '2020-01-01')}
+        self.assertEqual(found['eeee0002']['first_user_msg'], 'cut ? here')
+        _, md, _ = self.digest(path)
+        self.assertIn('ok \U0001f600', md)
+
+    def test_unicode_line_separators_inside_a_message(self):  # JSON allows these unescaped; only \n ends a row
+        path = self.write_claude('eeee0001', ['before\u2028after \x85 end', 'second message'])
+        result = self.run_script('sessions.py', 'digest', path, '--out', self.root / 'evidence')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('skipped', result.stderr)
+        text = (self.root / 'evidence' / 'eeee0001.md').read_text(encoding='utf-8')
+        self.assertIn('before', text)
+        self.assertIn('second message', text)
+
 
 class CodexSessionsTest(SessionsBase):
     def test_excludes_automated_threads_and_detects_activation(self):  # 6.5 #6
@@ -511,6 +529,16 @@ class LocateTest(SkillSourceBase):
             result = self.locate('mine')
             self.assertEqual(result.returncode, 2, text)
             self.assertIn('lock', result.stderr)
+
+    def test_concurrent_locates_get_their_own_run_dir(self):
+        self.make_skill(self.d1, 'mine')
+        argv = [sys.executable, str(SCRIPTS / 'skill_source.py'), 'locate', 'mine', '--lock', str(self.lock),
+                '--dirs', str(self.d1)]
+        procs = [subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=self.work,
+                                  env=self.env) for _ in range(12)]
+        done = [(*proc.communicate(timeout=60), proc.returncode) for proc in procs]
+        self.assertEqual([err for _, err, code in done if code], [])
+        self.assertEqual(len({json.loads(out)['run_dir'] for out, _, _ in done}), len(procs))
 
 
 class WorkspaceApplyTest(SkillSourceBase):

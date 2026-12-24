@@ -166,6 +166,28 @@ class CleanPrTest(unittest.TestCase):
         self.assertFalse(self.log.exists())
         self.assert_untouched(wt)
 
+    def test_failed_status_is_not_a_clean_tree(self):
+        (self.work / '.git' / 'index').write_bytes(b'not an index')
+        result = self.run_script('MERGED')
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertFalse(self.log.exists())
+        self.assertIn('feat', self.git('branch', cwd=self.origin))
+
+    def test_branch_name_matches_exactly_on_the_remote(self):
+        self.git('push', '-q', 'origin', 'feat:refs/heads/x/feat')
+        self.git('push', '-q', 'origin', '--delete', 'feat')
+        result = self.run_script('MERGED')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('remote branch: already deleted', result.stdout)
+        self.assertIn('x/feat', self.git('branch', cwd=self.origin))
+
+    def test_unreachable_origin_is_not_reported_as_deleted(self):
+        self.git('remote', 'set-url', 'origin', str(self.origin) + '-gone')
+        result = self.run_script('MERGED')
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn('already deleted', result.stdout)
+        self.assertIn('feat', self.git('branch'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -179,6 +179,21 @@ class GitCommitTest(unittest.TestCase):
                 self.assertIn('in progress', result.stderr)
                 self.assertEqual(self.git('rev-list', '--count', 'HEAD').strip(), '2')
 
+    def test_stages_hunks_of_crlf_and_non_utf8_files(self):
+        for label, old, new in (('crlf', b'a\r\nb\r\n', b'a\r\nB\r\n'), ('latin-1', b'caf\xe9\nx\n', b'caf\xe9s\nx\n')):
+            with self.subTest(label):
+                (self.repo / 'app.txt').write_bytes(old)
+                self.git('add', 'app.txt')
+                self.git('commit', '-q', '-m', label)
+                (self.repo / 'app.txt').write_bytes(new)
+                listed = subprocess.run(['python3', str(SCRIPT), 'hunks', 'app.txt'], cwd=self.repo, env=ENV,
+                                        capture_output=True).stdout.decode('latin-1')
+                ids = [line[1:-1] for line in listed.splitlines() if line.startswith('[')]
+                result = self.run_script('stage', 'app.txt', *ids)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                staged = subprocess.run(['git', 'show', ':app.txt'], cwd=self.repo, env=ENV, capture_output=True)
+                self.assertEqual(staged.stdout, new)
+
 
 if __name__ == '__main__':
     unittest.main()
