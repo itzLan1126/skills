@@ -1,5 +1,6 @@
 """design_md.py check / inventory against temp fixtures."""
 from pathlib import Path
+import random
 import re
 import subprocess
 import sys
@@ -570,6 +571,40 @@ class DesignMdTest(unittest.TestCase):
                             '.g { background: url(data:image/png;base64,AAA); padding: 6px; }\n')
         self.assertEqual(set(self.rows(self.inventory('.'), 'spacing')),
                          {'13px', '14px', '15px', '16px', '17px', '8px', '5px', '6px'})
+
+
+
+class QuickYamlTest(unittest.TestCase):
+    """quick_yaml() skips PyYAML for simple blocks; whatever it accepts must mean the same to PyYAML."""
+    KEYS = ('a', 'b-c', 'on', 'No', '1x', '"q"', '- a', 'é', 'a b', '')
+    VALUES = ('', ' x', ' 12px', ' 1', ' 1.5', ' 0x1F', ' 010', ' 1:30', ' 1e3', ' .5', ' -1', ' ~', ' null', ' yes',
+              ' 2026-01-01', ' "#fff"', " '#fff'", ' "a\\n"', " 'it''s'", ' "x" # c', ' x # c', ' x#c', ' #fff', ' [1]',
+              ' {a: 1}', ' &a x', ' *a', ' !!int 3', ' |', ' >', ' a: b', ' "a" b', ' x\ty', ' @x', ' %x', 'x', ' "{a.b}"',
+              ' 1_000', ' +1', ' .inf', ' .NaN', ' =', ' <<', ' - x', ' -', ' ?', ' "unclosed')
+
+    def test_agrees_with_pyyaml_or_defers(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        self.addCleanup(sys.path.remove, str(SCRIPT.parent))
+        import design_md_impl
+        rng, accepted = random.Random(7), 0
+        for _ in range(20_000):
+            lines = []
+            for _ in range(rng.randint(1, 4)):
+                odd = rng.random()  # mostly well-formed lines, so that enough documents take the quick path
+                key = rng.choice(self.KEYS if odd < .15 else ('a', 'b', 'c-d', 'e_f'))
+                value = rng.choice(self.VALUES if odd < .6 else ('', ' 12px', ' "#fff"', ' word'))
+                indent = rng.choice((0, 0, 1, 2, 4) if odd < .2 or lines and lines[-1].endswith(':') else (0, 0, 0, 2))
+                lines.append(' ' * indent + key + ('' if odd > .98 else ':') + value)
+            source = '\n'.join(lines)
+            quick_top = {'seen'}
+            quick = design_md_impl.quick_yaml(source, quick_top)
+            if quick is None:
+                continue
+            accepted += 1
+            slow_top, duplicates = {'seen'}, []
+            slow = design_md_impl.slow_yaml(source, 1, slow_top, duplicates)
+            self.assertEqual((repr(quick), quick_top, []), (repr(slow or {}), slow_top, duplicates), source)
+        self.assertGreater(accepted, 1000)
 
 
 if __name__ == '__main__':
