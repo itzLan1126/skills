@@ -15,7 +15,10 @@ BREAKING = re.compile(r'BREAKING[ -]CHANGE')
 
 
 def git(*args, input=None, check=True):
-    result = subprocess.run(['git', *args], input=input, capture_output=True, text=True)
+    # Bytes survive the round trip, so CRLF and non-UTF-8 hunks can be applied.
+    result = subprocess.run(['git', *args], input=input and input.encode('utf-8', 'surrogateescape'), capture_output=True)
+    result.stdout = result.stdout.decode('utf-8', 'surrogateescape')
+    result.stderr = result.stderr.decode('utf-8', 'replace')
     if check and result.returncode:
         sys.exit(f'error: git {args[0]} failed: {result.stderr.strip()}')
     return result
@@ -80,11 +83,12 @@ def file_hunks(path):
 def hunk_id(hunk):
     header, _, body = hunk.partition('\n')
     start = re.match(r'@@ -\S+ \+(\d+)', header)[1]
-    return hashlib.sha1(f'{start}\n{body}'.encode()).hexdigest()[:7]
+    return hashlib.sha1(f'{start}\n{body}'.encode('utf-8', 'surrogateescape')).hexdigest()[:7]
 
 
 def cmd_hunks(args):
     _, hunks = file_hunks(args.path)
+    sys.stdout.reconfigure(encoding='utf-8', errors='surrogateescape')
     for hunk in hunks:
         print(f'[{hunk_id(hunk)}]')
         print(hunk, end='' if hunk.endswith('\n') else '\n')
