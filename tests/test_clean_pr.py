@@ -188,6 +188,13 @@ class CleanPrTest(unittest.TestCase):
         self.assertNotIn('already deleted', result.stdout)
         self.assertIn('feat', self.git('branch'))
 
+    def test_pulls_new_commits_on_the_default_branch(self):
+        self.git('push', '-q', 'origin', 'feat:main')
+        result = self.run_script('MERGED')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git('rev-parse', 'main').strip(), self.head)
+        self.assertNotIn('origin/feat', self.git('branch', '-r'))
+
 
 if __name__ == '__main__':
     unittest.main()

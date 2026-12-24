@@ -191,6 +191,6 @@ Run only when creating a skill or changing its `description`, and **only after t
    python3 <skill-dir>/scripts/verify.py trigger --run <run> --skill-md <run>/draft/skill/SKILL.md --queries <run>/queries.json --runs 3 --timeout 30
    ```
 
-   Defaults: `--runs 3`, `--timeout 30`. The script creates a temporary project at `<run>/trigger/proj/`, writes a temporary command file per query, runs `claude -p`, always cleans up temporary files and subprocesses, writes `<run>/trigger-result.json` (`[{query, should_trigger, hits, runs, pass}]`), and prints positive and negative pass rates.
+   Defaults: `--runs 3`, `--timeout 30`. The script creates up to four temporary projects (`<run>/trigger/proj/`, `proj-2/`, …) and runs `claude -p` in them in parallel, one run and one temporary command file per project at a time, always cleans up temporary files and subprocesses, writes `<run>/trigger-result.json` (`[{query, should_trigger, hits, runs, pass}]`), and prints positive and negative pass rates.
 
 **Exit codes and platform limit:** `verify.py trigger` requires Claude Code (`claude` on `PATH`). If `claude` fails to start (including when it cannot be executed) or produces invalid output, that run is recorded as an error (not a passing negative), the remaining queries continue, and the command exits `1`. Exit `2` means `claude` was not found or inputs were invalid. On Codex, Antigravity, or when `claude` is unavailable, skip T2 and state why in the approval packet and end report.
