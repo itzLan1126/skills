@@ -17,6 +17,7 @@ npx skills add itzLan1126/skills
 | Skill                                                    | 说明                                                                         |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | [`clean-pr`](skills/clean-pr/SKILL.md)                   | PR 合并或关闭后，清理其本地及远程分支并切回默认分支                          |
+| [`create-verify`](skills/create-verify/SKILL.md)         | 为项目创建专属的 verify skill，让 Agent 每次提交前像真实用户一样端到端检查   |
 | [`design-md`](skills/design-md/SKILL.md)                 | 创建或优化项目的 DESIGN.md，将设计原则写成 token、可执行规则与校验           |
 | [`evolve-skills`](skills/evolve-skills/SKILL.md)         | 根据会话历史新建或优化自有 skill，附证据引用、前后对比与显式审批             |
 | [`git-commit`](skills/git-commit/SKILL.md)               | 检查 Git 改动、组织逻辑提交并编写 Conventional Commits                       |
