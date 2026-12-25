@@ -20,6 +20,7 @@ npx skills add itzLan1126/skills
 | [`design-md`](skills/design-md/SKILL.md)                 | Create or improve a project's DESIGN.md with tokens, decidable rules, and contrast checks                 |
 | [`evolve-skills`](skills/evolve-skills/SKILL.md)         | Turn session history into new or improved skills with evidence, blind checks, and explicit approval       |
 | [`git-commit`](skills/git-commit/SKILL.md)               | Inspect Git changes, organize logical commits, and write Conventional Commits messages                    |
+| [`research`](skills/research/SKILL.md)                   | Find official guidance, open-source implementations, and known problems before building something new     |
 | [`review`](skills/review/SKILL.md)                       | Guide the user through reviewing a change themselves with a change map, diffs, callers, and tests         |
 | [`rex-orchestration`](skills/rex-orchestration/SKILL.md) | Orchestrate Claude, Codex, and Antigravity agents in Rex windows to implement a plan or consult read-only |
 
